@@ -1,0 +1,40 @@
+{
+  "name": "bb-plugin-sub2api-usage",
+  "version": "0.1.0",
+  "type": "module",
+  "engines": {
+    "bb": ">=0.48",
+    "bbPluginSdk": ">=0.6.132"
+  },
+  "bb": {
+    "name": "Sub2API Usage",
+    "description": "Show a Sub2API key's dollar budget and spend limits in bb's native Usage.",
+    "branding": {
+      "icon": "Gauge"
+    },
+    "server": "./server.ts"
+  },
+  "dependencies": {
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@get-bb/plugin-sdk": "0.6.132",
+    "@types/node": "^22.0.0",
+    "better-sqlite3": "12.11.1",
+    "cron-parser": "5.10.3",
+    "hono": "4.13.18",
+    "tsx": "^4.23.1",
+    "typescript": "^5.7.0"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "test": "tsx --test tests/*.test.ts",
+    "build": "bb plugin build"
+  },
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/werserk/bb-plugins.git",
+    "directory": "plugins/sub2api-usage"
+  }
+}
