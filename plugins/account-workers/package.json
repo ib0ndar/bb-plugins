@@ -1,0 +1,49 @@
+{
+  "name": "bb-plugin-account-workers",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Run an agent on a worker host while its file and shell tools act on a workspace on another host",
+  "engines": {
+    "bb": ">=0.0",
+    "bbPluginSdk": ">=0.6.132"
+  },
+  "bb": {
+    "name": "Account Workers",
+    "description": "Run an agent on a worker host while its file and shell tools act on a workspace on another host",
+    "branding": {
+      "icon": "ComputerCloud"
+    },
+    "server": "./server.ts",
+    "host": "./host.ts",
+    "app": "./app.tsx"
+  },
+  "keywords": [
+    "bb-plugin"
+  ],
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run --config vitest.config.ts",
+    "build": "bb plugin build"
+  },
+  "dependencies": {
+    "smol-toml": "^1.9.1",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@get-bb/plugin-sdk": "0.6.216",
+    "@types/better-sqlite3": "^7.6.13",
+    "@types/node": "^22.20.5",
+    "@types/react": "^19.3.0",
+    "better-sqlite3": "12.11.1",
+    "cron-parser": "^5.10.7",
+    "hono": "^4.13.23",
+    "react": "^19.3.1",
+    "typescript": "^5.7.0",
+    "vitest": "^4.1.12"
+  },
+  "license": "MIT",
+  "allowScripts": {
+    "better-sqlite3": true
+  }
+}
