@@ -1,0 +1,1933 @@
+{
+ "comment": "Synthetic aged WProjects profile data and daily-shaped provider catalogs (model-catalog-plugin task 1.3). Shared by plugins/projects and plugins/models; never real daily data. A scenario may extend another: its files replace or add files of the base, and it inherits the base's projectsWithoutFiles (bb projects with no projects/<id>/ directory). {\"$hashOf\": id} is profileHash of that global row; {\"$raw\": text} is a file's raw text; {\"$throws\": message} is a provider call that throws. A request with providerId is a custom choice; it names every value, so nothing is inherited from the project task defaults.",
+ "threads": {
+  "providerId": "codex",
+  "model": "gpt-6-astra",
+  "effort": "medium",
+  "permissionMode": "auto"
+ },
+ "requests": [
+  {},
+  {
+   "serviceTier": "fast"
+  },
+  {
+   "profile": "missing-card"
+  },
+  {
+   "effort": "low"
+  },
+  {
+   "effort": "max"
+  },
+  {
+   "providerId": "codex",
+   "model": "gpt-6-astra",
+   "effort": "high",
+   "permissionMode": "auto"
+  },
+  {
+   "providerId": "codex",
+   "model": "gpt-6-astra",
+   "effort": "high",
+   "permissionMode": "auto",
+   "serviceTier": "fast"
+  },
+  {
+   "providerId": "codex",
+   "model": "no-such-model",
+   "effort": "high",
+   "permissionMode": "auto"
+  },
+  {
+   "providerId": "codex",
+   "model": "gpt-6-astra",
+   "effort": "turbo",
+   "permissionMode": "auto"
+  },
+  {
+   "providerId": "claude-code",
+   "model": "claude-opus-5-5",
+   "effort": "high",
+   "permissionMode": "full"
+  },
+  {
+   "providerId": "acp-kira",
+   "model": "custom:mwapi:claude-sonnet-5-5",
+   "effort": "medium",
+   "permissionMode": "full"
+  },
+  {
+   "providerId": "acp-mwapi",
+   "model": "any",
+   "effort": "medium",
+   "permissionMode": "full"
+  },
+  {
+   "providerId": "gemini",
+   "model": "any",
+   "effort": "high",
+   "permissionMode": "auto"
+  },
+  {
+   "providerId": "ghost",
+   "model": "any",
+   "effort": "high",
+   "permissionMode": "auto"
+  }
+ ],
+ "perCard": [
+  {},
+  {
+   "effort": "low"
+  },
+  {
+   "effort": "max"
+  },
+  {
+   "effort": "medium"
+  },
+  {
+   "serviceTier": "fast"
+  }
+ ],
+ "providers": {
+  "list": [
+   {
+    "id": "codex",
+    "available": true,
+    "displayName": "Codex",
+    "capabilities": {
+     "modelCatalogScope": "host",
+     "permissionModes": [
+      "accept-edits",
+      "auto",
+      "full"
+     ]
+    },
+    "family": "codex",
+    "reasoningLevels": [
+     {
+      "id": "low",
+      "label": "Low"
+     },
+     {
+      "id": "medium",
+      "label": "Medium"
+     },
+     {
+      "id": "high",
+      "label": "High"
+     },
+     {
+      "id": "xhigh",
+      "label": "Xhigh"
+     }
+    ],
+    "serviceTiers": [
+     {
+      "id": "default",
+      "label": "Default"
+     },
+     {
+      "id": "fast",
+      "label": "Fast"
+     }
+    ]
+   },
+   {
+    "id": "claude-code",
+    "available": true,
+    "displayName": "Claude Code",
+    "capabilities": {
+     "modelCatalogScope": "host",
+     "permissionModes": [
+      "accept-edits",
+      "auto",
+      "full"
+     ]
+    },
+    "family": "claude-code"
+   },
+   {
+    "id": "acp-kira",
+    "available": true,
+    "displayName": "Kira",
+    "capabilities": {
+     "modelCatalogScope": "host",
+     "permissionModes": [
+      "full"
+     ]
+    },
+    "family": "acp"
+   },
+   {
+    "id": "acp-mwapi",
+    "available": true,
+    "displayName": "MW API",
+    "capabilities": {
+     "modelCatalogScope": "host",
+     "permissionModes": [
+      "full"
+     ]
+    },
+    "family": "acp"
+   },
+   {
+    "id": "acp-opencode",
+    "available": true,
+    "displayName": "OpenCode",
+    "capabilities": {
+     "modelCatalogScope": "workspace",
+     "permissionModes": [
+      "full"
+     ]
+    },
+    "family": "acp"
+   },
+   {
+    "id": "acp-google-pool",
+    "available": true,
+    "displayName": "Google pool",
+    "capabilities": {
+     "modelCatalogScope": "workspace",
+     "permissionModes": [
+      "full"
+     ]
+    },
+    "family": "acp"
+   },
+   {
+    "id": "gemini",
+    "available": false,
+    "displayName": "Gemini CLI",
+    "capabilities": {
+     "modelCatalogScope": "host",
+     "permissionModes": [
+      "accept-edits",
+      "auto",
+      "full"
+     ]
+    },
+    "family": "gemini"
+   }
+  ],
+  "models": {
+   "codex": {
+    "modelLoadError": null,
+    "permissionCeiling": "full",
+    "models": [
+     {
+      "model": "gpt-6-astra",
+      "displayName": "gpt-6-astra",
+      "description": "",
+      "isDefault": false,
+      "defaultReasoningEffort": "high",
+      "reasoningDiscovery": "known",
+      "supportedReasoningEfforts": [
+       {
+        "reasoningEffort": "low",
+        "description": "low"
+       },
+       {
+        "reasoningEffort": "medium",
+        "description": "medium"
+       },
+       {
+        "reasoningEffort": "high",
+        "description": "high"
+       },
+       {
+        "reasoningEffort": "xhigh",
+        "description": "xhigh"
+       }
+      ]
+     },
+     {
+      "model": "gpt-6.5-sol",
+      "displayName": "gpt-6.5-sol",
+      "description": "",
+      "isDefault": false,
+      "defaultReasoningEffort": "high",
+      "reasoningDiscovery": "known",
+      "supportedReasoningEfforts": [
+       {
+        "reasoningEffort": "low",
+        "description": "low"
+       },
+       {
+        "reasoningEffort": "medium",
+        "description": "medium"
+       },
+       {
+        "reasoningEffort": "high",
+        "description": "high"
+       },
+       {
+        "reasoningEffort": "xhigh",
+        "description": "xhigh"
+       },
+       {
+        "reasoningEffort": "max",
+        "description": "max"
+       }
+      ]
+     },
+     {
+      "model": "gpt-6.5-terra",
+      "displayName": "gpt-6.5-terra",
+      "description": "",
+      "isDefault": false,
+      "defaultReasoningEffort": "medium",
+      "reasoningDiscovery": "known",
+      "supportedReasoningEfforts": [
+       {
+        "reasoningEffort": "low",
+        "description": "low"
+       },
+       {
+        "reasoningEffort": "medium",
+        "description": "medium"
+       },
+       {
+        "reasoningEffort": "high",
+        "description": "high"
+       }
+      ]
+     }
+    ],
+    "selectedOnlyModels": [],
+    "providers": []
+   },
+   "claude-code": {
+    "modelLoadError": null,
+    "permissionCeiling": "auto",
+    "models": [
+     {
+      "model": "claude-opus-5-5",
+      "displayName": "Opus 5.5",
+      "description": "",
+      "isDefault": false,
+      "defaultReasoningEffort": "high",
+      "reasoningDiscovery": "known",
+      "supportedReasoningEfforts": [
+       {
+        "reasoningEffort": "low",
+        "description": "low"
+       },
+       {
+        "reasoningEffort": "medium",
+        "description": "medium"
+       },
+       {
+        "reasoningEffort": "high",
+        "description": "high"
+       },
+       {
+        "reasoningEffort": "xhigh",
+        "description": "xhigh"
+       },
+       {
+        "reasoningEffort": "max",
+        "description": "max"
+       }
+      ]
+     },
+     {
+      "model": "claude-sonnet-5-5",
+      "displayName": "claude-sonnet-5-5",
+      "description": "",
+      "isDefault": false,
+      "defaultReasoningEffort": "medium",
+      "reasoningDiscovery": "known",
+      "supportedReasoningEfforts": [
+       {
+        "reasoningEffort": "low",
+        "description": "low"
+       },
+       {
+        "reasoningEffort": "medium",
+        "description": "medium"
+       },
+       {
+        "reasoningEffort": "high",
+        "description": "high"
+       }
+      ]
+     },
+     {
+      "model": "claude-haiku-5-5",
+      "displayName": "claude-haiku-5-5",
+      "description": "",
+      "isDefault": false,
+      "defaultReasoningEffort": "",
+      "reasoningDiscovery": "known",
+      "supportedReasoningEfforts": []
+     }
+    ],
+    "selectedOnlyModels": [],
+    "providers": []
+   },
+   "acp-kira": {
+    "modelLoadError": null,
+    "permissionCeiling": "full",
+    "models": [
+     {
+      "model": "custom:mwapi:claude-sonnet-5-5",
+      "displayName": "custom:mwapi:claude-sonnet-5-5",
+      "description": "",
+      "isDefault": false,
+      "defaultReasoningEffort": "medium",
+      "reasoningDiscovery": "known",
+      "supportedReasoningEfforts": [
+       {
+        "reasoningEffort": "low",
+        "description": "low"
+       },
+       {
+        "reasoningEffort": "medium",
+        "description": "medium"
+       },
+       {
+        "reasoningEffort": "high",
+        "description": "high"
+       }
+      ]
+     }
+    ],
+    "selectedOnlyModels": [
+     {
+      "model": "custom:bb-pool:claude-sonnet-5-5",
+      "displayName": "custom:bb-pool:claude-sonnet-5-5",
+      "description": "",
+      "isDefault": false,
+      "defaultReasoningEffort": "",
+      "reasoningDiscovery": "unknown",
+      "supportedReasoningEfforts": []
+     }
+    ],
+    "providers": []
+   },
+   "acp-mwapi": {
+    "modelLoadError": {
+     "code": "failed",
+     "detail": "agent exited during credential lookup;\n  retrying on next start xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+     "providerId": "x"
+    },
+    "permissionCeiling": "full",
+    "models": [],
+    "selectedOnlyModels": [],
+    "providers": []
+   },
+   "acp-opencode@proj_forks10": {
+    "modelLoadError": null,
+    "permissionCeiling": "full",
+    "models": [
+     {
+      "model": "opencode/big-pickle",
+      "displayName": "opencode/big-pickle",
+      "description": "",
+      "isDefault": false,
+      "defaultReasoningEffort": "medium",
+      "reasoningDiscovery": "known",
+      "supportedReasoningEfforts": [
+       {
+        "reasoningEffort": "low",
+        "description": "low"
+       },
+       {
+        "reasoningEffort": "medium",
+        "description": "medium"
+       },
+       {
+        "reasoningEffort": "high",
+        "description": "high"
+       }
+      ]
+     }
+    ],
+    "selectedOnlyModels": [],
+    "providers": []
+   },
+   "acp-opencode@proj_legacyorder": {
+    "modelLoadError": null,
+    "permissionCeiling": "full",
+    "models": [
+     {
+      "model": "opencode/other",
+      "displayName": "opencode/other",
+      "description": "",
+      "isDefault": false,
+      "defaultReasoningEffort": "low",
+      "reasoningDiscovery": "known",
+      "supportedReasoningEfforts": [
+       {
+        "reasoningEffort": "low",
+        "description": "low"
+       }
+      ]
+     }
+    ],
+    "selectedOnlyModels": [],
+    "providers": []
+   },
+   "acp-opencode@global": {
+    "modelLoadError": null,
+    "permissionCeiling": "full",
+    "models": [],
+    "selectedOnlyModels": [],
+    "providers": []
+   },
+   "acp-opencode@*": {
+    "modelLoadError": null,
+    "permissionCeiling": "full",
+    "models": [
+     {
+      "model": "opencode/big-pickle",
+      "displayName": "opencode/big-pickle",
+      "description": "",
+      "isDefault": false,
+      "defaultReasoningEffort": "medium",
+      "reasoningDiscovery": "known",
+      "supportedReasoningEfforts": [
+       {
+        "reasoningEffort": "low",
+        "description": "low"
+       },
+       {
+        "reasoningEffort": "medium",
+        "description": "medium"
+       }
+      ]
+     }
+    ],
+    "selectedOnlyModels": [],
+    "providers": []
+   },
+   "acp-google-pool@proj_forks10": {
+    "$throws": "agent crashed"
+   },
+   "acp-google-pool@*": {
+    "modelLoadError": {
+     "code": "auth_required",
+     "detail": "Sign in to the Google pool",
+     "providerId": "x"
+    },
+    "permissionCeiling": "full",
+    "models": [],
+    "selectedOnlyModels": [],
+    "providers": []
+   }
+  }
+ },
+ "scenarios": {
+  "aged": {
+   "files": {
+    "profiles.json": {
+     "version": 1,
+     "profiles": [
+      {
+       "id": "builder",
+       "name": "Builder",
+       "recommendedUse": "Synthetic card builder.",
+       "providerId": "codex",
+       "model": "gpt-6-astra",
+       "effort": {
+        "min": "low",
+        "default": "high",
+        "max": "xhigh"
+       },
+       "permissionMode": "full",
+       "enabled": true,
+       "fallback": [
+        "builder-claude",
+        "lead"
+       ],
+       "autoFallback": true
+      },
+      {
+       "id": "builder-claude",
+       "name": "Builder Claude",
+       "recommendedUse": "Synthetic card builder-claude.",
+       "providerId": "claude-code",
+       "model": "claude-opus-5-5",
+       "effort": {
+        "min": "medium",
+        "default": "high",
+        "max": "max"
+       },
+       "permissionMode": "auto",
+       "enabled": true,
+       "fallback": [
+        "lead"
+       ]
+      },
+      {
+       "id": "lead",
+       "name": "Lead",
+       "recommendedUse": "Synthetic card lead.",
+       "providerId": "claude-code",
+       "model": "claude-opus-5-5",
+       "effort": {
+        "min": "high",
+        "default": "xhigh",
+        "max": "max"
+       },
+       "permissionMode": "auto",
+       "enabled": true,
+       "fallback": []
+      },
+      {
+       "id": "quick",
+       "name": "Quick",
+       "recommendedUse": "Synthetic card quick.",
+       "providerId": "claude-code",
+       "model": "claude-haiku-5-5",
+       "effort": {
+        "min": "low",
+        "default": "low",
+        "max": "low"
+       },
+       "permissionMode": "accept-edits",
+       "enabled": true,
+       "fallback": []
+      },
+      {
+       "id": "reviewer",
+       "name": "Reviewer",
+       "recommendedUse": "Synthetic card reviewer.",
+       "providerId": "codex",
+       "model": "gpt-6.5-sol",
+       "effort": {
+        "min": "low",
+        "default": "high",
+        "max": "xhigh"
+       },
+       "permissionMode": "auto",
+       "enabled": true,
+       "fallback": [
+        "reviewer-critical"
+       ],
+       "serviceTier": "fast"
+      },
+      {
+       "id": "reviewer-critical",
+       "name": "Reviewer Critical",
+       "recommendedUse": "Synthetic card reviewer-critical.",
+       "providerId": "codex",
+       "model": "gpt-6.5-sol",
+       "effort": {
+        "min": "high",
+        "default": "xhigh",
+        "max": "max"
+       },
+       "permissionMode": "auto",
+       "enabled": true,
+       "fallback": []
+      },
+      {
+       "id": "designer",
+       "name": "Designer",
+       "recommendedUse": "Synthetic card designer.",
+       "providerId": "claude-code",
+       "model": "claude-sonnet-5-5",
+       "effort": {
+        "min": "low",
+        "default": "medium",
+        "max": "high"
+       },
+       "permissionMode": "full",
+       "enabled": true,
+       "fallback": []
+      },
+      {
+       "id": "planner",
+       "name": "Planner",
+       "recommendedUse": "Synthetic card planner.",
+       "providerId": "claude-code",
+       "model": "claude-opus-5-5",
+       "effort": {
+        "min": "high",
+        "default": "high",
+        "max": "high"
+       },
+       "permissionMode": "auto",
+       "enabled": true,
+       "fallback": [],
+       "explicitOnly": true
+      },
+      {
+       "id": "astra",
+       "name": "Astra",
+       "recommendedUse": "Only in projects whose § Routing adopts model-routing. Synthetic astra.",
+       "providerId": "codex",
+       "model": "gpt-6.2-astra",
+       "effort": {
+        "min": "low",
+        "default": "medium",
+        "max": "high"
+       },
+       "permissionMode": "auto",
+       "enabled": true,
+       "fallback": []
+      },
+      {
+       "id": "sonnet",
+       "name": "Sonnet",
+       "recommendedUse": "Synthetic card sonnet.",
+       "providerId": "acp-kira",
+       "model": "custom:bb-pool:claude-sonnet-5-5",
+       "effort": {
+        "min": "low",
+        "default": "medium",
+        "max": "high"
+       },
+       "permissionMode": "full",
+       "enabled": true,
+       "fallback": []
+      },
+      {
+       "id": "sonnet-mwapi",
+       "name": "Sonnet Mwapi",
+       "recommendedUse": "Synthetic card sonnet-mwapi.",
+       "providerId": "acp-kira",
+       "model": "custom:mwapi:claude-sonnet-5-5",
+       "effort": {
+        "min": "low",
+        "default": "medium",
+        "max": "high"
+       },
+       "permissionMode": "full",
+       "enabled": true,
+       "fallback": []
+      },
+      {
+       "id": "mwapi",
+       "name": "Mwapi",
+       "recommendedUse": "Synthetic card mwapi.",
+       "providerId": "acp-mwapi",
+       "model": "claude-sonnet-5-5",
+       "effort": {
+        "min": "low",
+        "default": "medium",
+        "max": "high"
+       },
+       "permissionMode": "full",
+       "enabled": true,
+       "fallback": []
+      },
+      {
+       "id": "opencode",
+       "name": "Opencode",
+       "recommendedUse": "Synthetic card opencode.",
+       "providerId": "acp-opencode",
+       "model": "opencode/big-pickle",
+       "effort": {
+        "min": "low",
+        "default": "medium",
+        "max": "high"
+       },
+       "permissionMode": "full",
+       "enabled": true,
+       "fallback": []
+      },
+      {
+       "id": "google",
+       "name": "Google",
+       "recommendedUse": "Synthetic card google.",
+       "providerId": "acp-google-pool",
+       "model": "gemini-3-pro",
+       "effort": {
+        "min": "low",
+        "default": "medium",
+        "max": "high"
+       },
+       "permissionMode": "full",
+       "enabled": true,
+       "fallback": []
+      },
+      {
+       "id": "ghost",
+       "name": "Ghost",
+       "recommendedUse": "Synthetic card ghost.",
+       "providerId": "ghost-provider",
+       "model": "ghost-1",
+       "effort": {
+        "min": "low",
+        "default": "medium",
+        "max": "high"
+       },
+       "permissionMode": "full",
+       "enabled": true,
+       "fallback": []
+      },
+      {
+       "id": "old-gemini",
+       "name": "Old Gemini",
+       "recommendedUse": "Synthetic card old-gemini.",
+       "providerId": "gemini",
+       "model": "gemini-2.5-pro",
+       "effort": {
+        "min": "low",
+        "default": "medium",
+        "max": "high"
+       },
+       "permissionMode": "full",
+       "enabled": true,
+       "fallback": []
+      },
+      {
+       "id": "sol",
+       "name": "Sol",
+       "recommendedUse": "Synthetic card sol.",
+       "providerId": "codex",
+       "model": "gpt-6.5-sol",
+       "effort": {
+        "min": "low",
+        "default": "medium",
+        "max": "high"
+       },
+       "permissionMode": "auto",
+       "enabled": false,
+       "fallback": []
+      },
+      {
+       "id": "terra",
+       "name": "Terra",
+       "recommendedUse": "Synthetic card terra.",
+       "providerId": "codex",
+       "model": "gpt-6.5-terra",
+       "effort": {
+        "min": "low",
+        "default": "medium",
+        "max": "high"
+       },
+       "permissionMode": "auto",
+       "enabled": true,
+       "fallback": [],
+       "serviceTier": "priority"
+      }
+     ],
+     "default": "builder",
+     "presets": [
+      {
+       "id": "default",
+       "version": 1,
+       "appliedAt": "2026-10-01T00:00:00.000Z"
+      }
+     ],
+     "minted": {}
+    },
+    "projects/proj_forks10/project.json": {
+     "projectId": "proj_forks10"
+    },
+    "projects/proj_legacyorder/project.json": {
+     "projectId": "proj_legacyorder"
+    },
+    "projects/proj_defaultexplicit/project.json": {
+     "projectId": "proj_defaultexplicit"
+    },
+    "projects/proj_plain/project.json": {
+     "projectId": "proj_plain"
+    },
+    "projects/proj_badlayer/project.json": {
+     "projectId": "proj_badlayer"
+    },
+    "projects/proj_toomany/project.json": {
+     "projectId": "proj_toomany"
+    },
+    "projects/proj_forks10/profile-layer.json": {
+     "version": 1,
+     "hidden": [
+      "ghost",
+      "old-gemini",
+      "terra"
+     ],
+     "forks": {
+      "builder": {
+       "base": {
+        "$hashOf": "builder"
+       },
+       "profile": {
+        "id": "builder",
+        "name": "Builder",
+        "recommendedUse": "Synthetic card builder.",
+        "providerId": "codex",
+        "model": "gpt-6-astra",
+        "effort": {
+         "min": "medium",
+         "default": "high",
+         "max": "xhigh"
+        },
+        "permissionMode": "full",
+        "enabled": true,
+        "fallback": [
+         "builder-claude",
+         "lead"
+        ],
+        "autoFallback": true
+       }
+      },
+      "lead": {
+       "base": "0000000000000000000000000000000000000000000000000000000000000000",
+       "profile": {
+        "id": "lead",
+        "name": "Lead",
+        "recommendedUse": "Synthetic card lead.",
+        "providerId": "claude-code",
+        "model": "claude-opus-5-5",
+        "effort": {
+         "min": "high",
+         "default": "high",
+         "max": "max"
+        },
+        "permissionMode": "auto",
+        "enabled": true,
+        "fallback": []
+       }
+      },
+      "quick": {
+       "base": {
+        "$hashOf": "quick"
+       },
+       "profile": {
+        "id": "quick",
+        "name": "Quick",
+        "recommendedUse": "Synthetic card quick.",
+        "providerId": "claude-code",
+        "model": "claude-sonnet-5-5",
+        "effort": {
+         "min": "low",
+         "default": "low",
+         "max": "low"
+        },
+        "permissionMode": "accept-edits",
+        "enabled": true,
+        "fallback": []
+       }
+      },
+      "astra": {
+       "base": {
+        "$hashOf": "astra"
+       },
+       "profile": {
+        "id": "astra",
+        "name": "Astra",
+        "recommendedUse": "Only in projects whose § Routing adopts model-routing. Synthetic astra.",
+        "providerId": "codex",
+        "model": "gpt-6-astra",
+        "effort": {
+         "min": "low",
+         "default": "medium",
+         "max": "high"
+        },
+        "permissionMode": "auto",
+        "enabled": true,
+        "fallback": []
+       }
+      },
+      "reviewer": {
+       "base": "0000000000000000000000000000000000000000000000000000000000000000",
+       "profile": {
+        "id": "reviewer",
+        "name": "Reviewer",
+        "recommendedUse": "Synthetic card reviewer.",
+        "providerId": "codex",
+        "model": "gpt-6.5-sol",
+        "effort": {
+         "min": "low",
+         "default": "high",
+         "max": "xhigh"
+        },
+        "permissionMode": "auto",
+        "enabled": true,
+        "fallback": [
+         "reviewer-critical"
+        ],
+        "serviceTier": "default",
+        "autoFallback": true
+       }
+      },
+      "designer": {
+       "base": {
+        "$hashOf": "designer"
+       },
+       "profile": {
+        "id": "designer",
+        "name": "Designer",
+        "recommendedUse": "Synthetic card designer.",
+        "providerId": "claude-code",
+        "model": "claude-sonnet-5-5",
+        "effort": {
+         "min": "low",
+         "default": "medium",
+         "max": "high"
+        },
+        "permissionMode": "auto",
+        "enabled": true,
+        "fallback": []
+       }
+      },
+      "sonnet": {
+       "base": {
+        "$hashOf": "sonnet"
+       },
+       "profile": {
+        "id": "sonnet",
+        "name": "Sonnet",
+        "recommendedUse": "Synthetic card sonnet.",
+        "providerId": "acp-kira",
+        "model": "custom:bb-pool:claude-sonnet-5-5",
+        "effort": {
+         "min": "low",
+         "default": "high",
+         "max": "max"
+        },
+        "permissionMode": "full",
+        "enabled": true,
+        "fallback": []
+       }
+      },
+      "opencode": {
+       "base": {
+        "$hashOf": "opencode"
+       },
+       "profile": {
+        "id": "opencode",
+        "name": "Opencode",
+        "recommendedUse": "Synthetic card opencode.",
+        "providerId": "acp-opencode",
+        "model": "opencode/big-pickle",
+        "effort": {
+         "min": "low",
+         "default": "medium",
+         "max": "high"
+        },
+        "permissionMode": "full",
+        "enabled": true,
+        "fallback": []
+       }
+      },
+      "terra": {
+       "base": {
+        "$hashOf": "terra"
+       },
+       "profile": {
+        "id": "terra",
+        "name": "Terra",
+        "recommendedUse": "Synthetic card terra.",
+        "providerId": "codex",
+        "model": "gpt-6.5-terra",
+        "effort": {
+         "min": "low",
+         "default": "medium",
+         "max": "high"
+        },
+        "permissionMode": "auto",
+        "enabled": true,
+        "fallback": [],
+        "serviceTier": "fast"
+       }
+      },
+      "retired": {
+       "base": "0000000000000000000000000000000000000000000000000000000000000000",
+       "profile": {
+        "id": "retired",
+        "name": "Retired",
+        "recommendedUse": "Synthetic card retired.",
+        "providerId": "claude-code",
+        "model": "claude-sonnet-5-5",
+        "effort": {
+         "min": "low",
+         "default": "medium",
+         "max": "high"
+        },
+        "permissionMode": "full",
+        "enabled": true,
+        "fallback": []
+       }
+      }
+     },
+     "local": [
+      {
+       "id": "local-order",
+       "name": "Local Order",
+       "recommendedUse": "Synthetic card local-order.",
+       "providerId": "claude-code",
+       "model": "claude-opus-5-5",
+       "effort": {
+        "min": "high",
+        "default": "low",
+        "max": "medium"
+       },
+       "permissionMode": "auto",
+       "enabled": true,
+       "fallback": []
+      }
+     ]
+    },
+    "projects/proj_legacyorder/profile-layer.json": {
+     "version": 1,
+     "default": "lead",
+     "order": [
+      "chain",
+      "lead",
+      "local-a",
+      "builder",
+      "reviewer",
+      "astra",
+      "quick",
+      "sonnet"
+     ],
+     "hidden": [
+      "mwapi"
+     ],
+     "forks": {},
+     "local": [
+      {
+       "id": "local-a",
+       "name": "Local A",
+       "recommendedUse": "Synthetic card local-a.",
+       "providerId": "claude-code",
+       "model": "claude-sonnet-5-5",
+       "effort": {
+        "min": "low",
+        "default": "medium",
+        "max": "high"
+       },
+       "permissionMode": "auto",
+       "enabled": true,
+       "fallback": []
+      },
+      {
+       "id": "reviewer",
+       "name": "Reviewer",
+       "recommendedUse": "Synthetic card reviewer.",
+       "providerId": "claude-code",
+       "model": "claude-opus-5-5",
+       "effort": {
+        "min": "low",
+        "default": "medium",
+        "max": "high"
+       },
+       "permissionMode": "auto",
+       "enabled": true,
+       "fallback": []
+      },
+      {
+       "id": "fallback-local",
+       "name": "Fallback Local",
+       "recommendedUse": "Synthetic card fallback-local.",
+       "providerId": "claude-code",
+       "model": "claude-sonnet-5-5",
+       "effort": {
+        "min": "low",
+        "default": "medium",
+        "max": "high"
+       },
+       "permissionMode": "auto",
+       "enabled": true,
+       "fallback": [
+        "missing-target"
+       ]
+      },
+      {
+       "id": "chain",
+       "name": "Chain",
+       "recommendedUse": "Synthetic card chain.",
+       "providerId": "codex",
+       "model": "gpt-6.2-astra",
+       "effort": {
+        "min": "low",
+        "default": "medium",
+        "max": "high"
+       },
+       "permissionMode": "auto",
+       "enabled": true,
+       "fallback": [
+        "planner",
+        "sol",
+        "google",
+        "sonnet-mwapi",
+        "builder"
+       ],
+       "autoFallback": true
+      }
+     ],
+     "presets": [
+      {
+       "id": "claude",
+       "version": 1,
+       "appliedAt": "2026-09-01T00:00:00.000Z"
+      }
+     ]
+    },
+    "projects/proj_legacyorder/profiles.json": {
+     "$raw": "{ not json, an old rollback copy"
+    },
+    "projects/proj_defaultexplicit/profile-layer.json": {
+     "version": 1,
+     "default": "planner",
+     "hidden": [],
+     "forks": {},
+     "local": []
+    },
+    "projects/proj_badlayer/profile-layer.json": {
+     "version": 1,
+     "hidden": [],
+     "forks": {
+      "builder": {
+       "base": {
+        "$hashOf": "builder"
+       },
+       "profile": {
+        "id": "builder",
+        "name": "Builder",
+        "recommendedUse": "Synthetic card builder.",
+        "providerId": "codex",
+        "model": "gpt-6-astra",
+        "permissionMode": "full",
+        "enabled": true,
+        "fallback": [
+         "builder-claude",
+         "lead"
+        ],
+        "autoFallback": true
+       }
+      }
+     },
+     "local": []
+    },
+    "projects/proj_toomany/profile-layer.json": {
+     "version": 1,
+     "hidden": [],
+     "forks": {},
+     "local": [
+      {
+       "id": "extra-0",
+       "name": "Extra 0",
+       "recommendedUse": "Synthetic card extra-0.",
+       "providerId": "claude-code",
+       "model": "claude-sonnet-5-5",
+       "effort": {
+        "min": "low",
+        "default": "medium",
+        "max": "high"
+       },
+       "permissionMode": "full",
+       "enabled": true,
+       "fallback": []
+      },
+      {
+       "id": "extra-1",
+       "name": "Extra 1",
+       "recommendedUse": "Synthetic card extra-1.",
+       "providerId": "claude-code",
+       "model": "claude-sonnet-5-5",
+       "effort": {
+        "min": "low",
+        "default": "medium",
+        "max": "high"
+       },
+       "permissionMode": "full",
+       "enabled": true,
+       "fallback": []
+      },
+      {
+       "id": "extra-2",
+       "name": "Extra 2",
+       "recommendedUse": "Synthetic card extra-2.",
+       "providerId": "claude-code",
+       "model": "claude-sonnet-5-5",
+       "effort": {
+        "min": "low",
+        "default": "medium",
+        "max": "high"
+       },
+       "permissionMode": "full",
+       "enabled": true,
+       "fallback": []
+      }
+     ]
+    }
+   },
+   "projectsWithoutFiles": [
+    "proj_nodir"
+   ]
+  },
+  "global-unreadable": {
+   "extends": "aged",
+   "files": {
+    "profiles.json": {
+     "version": 1,
+     "profiles": [
+      {
+       "id": "builder",
+       "name": "Builder",
+       "recommendedUse": "Synthetic card builder.",
+       "providerId": "codex",
+       "model": "gpt-6-astra",
+       "effort": {
+        "min": "low",
+        "default": "high",
+        "max": "xhigh"
+       },
+       "permissionMode": "full",
+       "enabled": true,
+       "fallback": [
+        "builder-claude",
+        "lead"
+       ],
+       "autoFallback": true
+      },
+      {
+       "id": "builder-claude",
+       "name": "Builder Claude",
+       "recommendedUse": "Synthetic card builder-claude.",
+       "providerId": "claude-code",
+       "model": "claude-opus-5-5",
+       "effort": {
+        "min": "medium",
+        "default": "high",
+        "max": "max"
+       },
+       "permissionMode": "auto",
+       "enabled": true,
+       "fallback": [
+        "lead"
+       ]
+      },
+      {
+       "id": "lead",
+       "name": "Lead",
+       "recommendedUse": "Synthetic card lead.",
+       "providerId": "claude-code",
+       "model": "claude-opus-5-5",
+       "permissionMode": "auto",
+       "enabled": true,
+       "fallback": []
+      },
+      {
+       "id": "quick",
+       "name": "Quick",
+       "recommendedUse": "Synthetic card quick.",
+       "providerId": "claude-code",
+       "model": "claude-haiku-5-5",
+       "effort": {
+        "min": "low",
+        "default": "low",
+        "max": "low"
+       },
+       "permissionMode": "accept-edits",
+       "enabled": true,
+       "fallback": []
+      },
+      {
+       "id": "reviewer",
+       "name": "Reviewer",
+       "recommendedUse": "Synthetic card reviewer.",
+       "providerId": "codex",
+       "model": "gpt-6.5-sol",
+       "effort": {
+        "min": "low",
+        "default": "high",
+        "max": "xhigh"
+       },
+       "permissionMode": "auto",
+       "enabled": true,
+       "fallback": [
+        "reviewer-critical"
+       ],
+       "serviceTier": "fast"
+      },
+      {
+       "id": "reviewer-critical",
+       "name": "Reviewer Critical",
+       "recommendedUse": "Synthetic card reviewer-critical.",
+       "providerId": "codex",
+       "model": "gpt-6.5-sol",
+       "effort": {
+        "min": "high",
+        "default": "xhigh",
+        "max": "max"
+       },
+       "permissionMode": "auto",
+       "enabled": true,
+       "fallback": []
+      },
+      {
+       "id": "designer",
+       "name": "Designer",
+       "recommendedUse": "Synthetic card designer.",
+       "providerId": "claude-code",
+       "model": "claude-sonnet-5-5",
+       "effort": {
+        "min": "low",
+        "default": "medium",
+        "max": "high"
+       },
+       "permissionMode": "full",
+       "enabled": true,
+       "fallback": []
+      },
+      {
+       "id": "planner",
+       "name": "Planner",
+       "recommendedUse": "Synthetic card planner.",
+       "providerId": "claude-code",
+       "model": "claude-opus-5-5",
+       "effort": {
+        "min": "high",
+        "default": "high",
+        "max": "high"
+       },
+       "permissionMode": "auto",
+       "enabled": true,
+       "fallback": [],
+       "explicitOnly": true
+      },
+      {
+       "id": "astra",
+       "name": "Astra",
+       "recommendedUse": "Only in projects whose § Routing adopts model-routing. Synthetic astra.",
+       "providerId": "codex",
+       "model": "gpt-6.2-astra",
+       "effort": {
+        "min": "low",
+        "default": "medium",
+        "max": "high"
+       },
+       "permissionMode": "auto",
+       "enabled": true,
+       "fallback": []
+      },
+      {
+       "id": "sonnet",
+       "name": "Sonnet",
+       "recommendedUse": "Synthetic card sonnet.",
+       "providerId": "acp-kira",
+       "model": "custom:bb-pool:claude-sonnet-5-5",
+       "effort": {
+        "min": "low",
+        "default": "medium",
+        "max": "high"
+       },
+       "permissionMode": "full",
+       "enabled": true,
+       "fallback": []
+      },
+      {
+       "id": "sonnet-mwapi",
+       "name": "Sonnet Mwapi",
+       "recommendedUse": "Synthetic card sonnet-mwapi.",
+       "providerId": "acp-kira",
+       "model": "custom:mwapi:claude-sonnet-5-5",
+       "effort": {
+        "min": "low",
+        "default": "medium",
+        "max": "high"
+       },
+       "permissionMode": "full",
+       "enabled": true,
+       "fallback": []
+      },
+      {
+       "id": "mwapi",
+       "name": "Mwapi",
+       "recommendedUse": "Synthetic card mwapi.",
+       "providerId": "acp-mwapi",
+       "model": "claude-sonnet-5-5",
+       "effort": {
+        "min": "low",
+        "default": "medium",
+        "max": "high"
+       },
+       "permissionMode": "full",
+       "enabled": true,
+       "fallback": []
+      },
+      {
+       "id": "opencode",
+       "name": "Opencode",
+       "recommendedUse": "Synthetic card opencode.",
+       "providerId": "acp-opencode",
+       "model": "opencode/big-pickle",
+       "effort": {
+        "min": "low",
+        "default": "medium",
+        "max": "high"
+       },
+       "permissionMode": "full",
+       "enabled": true,
+       "fallback": []
+      },
+      {
+       "id": "google",
+       "name": "Google",
+       "recommendedUse": "Synthetic card google.",
+       "providerId": "acp-google-pool",
+       "model": "gemini-3-pro",
+       "effort": {
+        "min": "low",
+        "default": "medium",
+        "max": "high"
+       },
+       "permissionMode": "full",
+       "enabled": true,
+       "fallback": []
+      },
+      {
+       "id": "ghost",
+       "name": "Ghost",
+       "recommendedUse": "Synthetic card ghost.",
+       "providerId": "ghost-provider",
+       "model": "ghost-1",
+       "effort": {
+        "min": "low",
+        "default": "medium",
+        "max": "high"
+       },
+       "permissionMode": "full",
+       "enabled": true,
+       "fallback": []
+      },
+      {
+       "id": "old-gemini",
+       "name": "Old Gemini",
+       "recommendedUse": "Synthetic card old-gemini.",
+       "providerId": "gemini",
+       "model": "gemini-2.5-pro",
+       "effort": {
+        "min": "low",
+        "default": "medium",
+        "max": "high"
+       },
+       "permissionMode": "full",
+       "enabled": true,
+       "fallback": []
+      },
+      {
+       "id": "sol",
+       "name": "Sol",
+       "recommendedUse": "Synthetic card sol.",
+       "providerId": "codex",
+       "model": "gpt-6.5-sol",
+       "effort": {
+        "min": "low",
+        "default": "medium",
+        "max": "high"
+       },
+       "permissionMode": "auto",
+       "enabled": false,
+       "fallback": []
+      },
+      {
+       "id": "terra",
+       "name": "Terra",
+       "recommendedUse": "Synthetic card terra.",
+       "providerId": "codex",
+       "model": "gpt-6.5-terra",
+       "effort": {
+        "min": "low",
+        "default": "medium",
+        "max": "high"
+       },
+       "permissionMode": "auto",
+       "enabled": true,
+       "fallback": [],
+       "serviceTier": "priority"
+      }
+     ],
+     "default": "builder",
+     "presets": [
+      {
+       "id": "default",
+       "version": 1,
+       "appliedAt": "2026-10-01T00:00:00.000Z"
+      }
+     ],
+     "minted": {}
+    }
+   }
+  },
+  "seed-pending": {
+   "extends": "aged",
+   "files": {
+    "profile-seed-pending.json": {
+     "operation": "seed"
+    }
+   }
+  },
+  "no-global": {
+   "files": {
+    "projects/proj_layer/project.json": {
+     "projectId": "proj_layer"
+    },
+    "projects/proj_empty/project.json": {
+     "projectId": "proj_empty"
+    },
+    "projects/proj_none/project.json": {
+     "projectId": "proj_none"
+    },
+    "projects/proj_layer/profile-layer.json": {
+     "version": 1,
+     "default": "solo",
+     "hidden": [],
+     "forks": {},
+     "local": [
+      {
+       "id": "solo",
+       "name": "Solo",
+       "recommendedUse": "Synthetic card solo.",
+       "providerId": "claude-code",
+       "model": "claude-sonnet-5-5",
+       "effort": {
+        "min": "low",
+        "default": "medium",
+        "max": "high"
+       },
+       "permissionMode": "auto",
+       "enabled": true,
+       "fallback": []
+      },
+      {
+       "id": "solo-explicit",
+       "name": "Solo Explicit",
+       "recommendedUse": "Synthetic card solo-explicit.",
+       "providerId": "codex",
+       "model": "gpt-6-astra",
+       "effort": {
+        "min": "low",
+        "default": "medium",
+        "max": "high"
+       },
+       "permissionMode": "auto",
+       "enabled": true,
+       "fallback": [],
+       "explicitOnly": true
+      }
+     ]
+    },
+    "projects/proj_empty/profile-layer.json": {
+     "version": 1,
+     "hidden": [
+      "x"
+     ],
+     "forks": {},
+     "local": []
+    }
+   },
+   "projectsWithoutFiles": [
+    "proj_nodir"
+   ]
+  },
+  "list-failed": {
+   "files": {
+    "profiles.json": {
+     "version": 1,
+     "profiles": [
+      {
+       "id": "builder",
+       "name": "Builder",
+       "recommendedUse": "Synthetic card builder.",
+       "providerId": "codex",
+       "model": "gpt-6-astra",
+       "effort": {
+        "min": "low",
+        "default": "high",
+        "max": "xhigh"
+       },
+       "permissionMode": "full",
+       "enabled": true,
+       "fallback": [
+        "builder-claude",
+        "lead"
+       ],
+       "autoFallback": true
+      },
+      {
+       "id": "builder-claude",
+       "name": "Builder Claude",
+       "recommendedUse": "Synthetic card builder-claude.",
+       "providerId": "claude-code",
+       "model": "claude-opus-5-5",
+       "effort": {
+        "min": "medium",
+        "default": "high",
+        "max": "max"
+       },
+       "permissionMode": "auto",
+       "enabled": true,
+       "fallback": [
+        "lead"
+       ]
+      },
+      {
+       "id": "lead",
+       "name": "Lead",
+       "recommendedUse": "Synthetic card lead.",
+       "providerId": "claude-code",
+       "model": "claude-opus-5-5",
+       "effort": {
+        "min": "high",
+        "default": "xhigh",
+        "max": "max"
+       },
+       "permissionMode": "auto",
+       "enabled": true,
+       "fallback": []
+      },
+      {
+       "id": "quick",
+       "name": "Quick",
+       "recommendedUse": "Synthetic card quick.",
+       "providerId": "claude-code",
+       "model": "claude-haiku-5-5",
+       "effort": {
+        "min": "low",
+        "default": "low",
+        "max": "low"
+       },
+       "permissionMode": "accept-edits",
+       "enabled": true,
+       "fallback": []
+      },
+      {
+       "id": "reviewer",
+       "name": "Reviewer",
+       "recommendedUse": "Synthetic card reviewer.",
+       "providerId": "codex",
+       "model": "gpt-6.5-sol",
+       "effort": {
+        "min": "low",
+        "default": "high",
+        "max": "xhigh"
+       },
+       "permissionMode": "auto",
+       "enabled": true,
+       "fallback": [
+        "reviewer-critical"
+       ],
+       "serviceTier": "fast"
+      },
+      {
+       "id": "reviewer-critical",
+       "name": "Reviewer Critical",
+       "recommendedUse": "Synthetic card reviewer-critical.",
+       "providerId": "codex",
+       "model": "gpt-6.5-sol",
+       "effort": {
+        "min": "high",
+        "default": "xhigh",
+        "max": "max"
+       },
+       "permissionMode": "auto",
+       "enabled": true,
+       "fallback": []
+      },
+      {
+       "id": "designer",
+       "name": "Designer",
+       "recommendedUse": "Synthetic card designer.",
+       "providerId": "claude-code",
+       "model": "claude-sonnet-5-5",
+       "effort": {
+        "min": "low",
+        "default": "medium",
+        "max": "high"
+       },
+       "permissionMode": "full",
+       "enabled": true,
+       "fallback": []
+      },
+      {
+       "id": "planner",
+       "name": "Planner",
+       "recommendedUse": "Synthetic card planner.",
+       "providerId": "claude-code",
+       "model": "claude-opus-5-5",
+       "effort": {
+        "min": "high",
+        "default": "high",
+        "max": "high"
+       },
+       "permissionMode": "auto",
+       "enabled": true,
+       "fallback": [],
+       "explicitOnly": true
+      },
+      {
+       "id": "astra",
+       "name": "Astra",
+       "recommendedUse": "Only in projects whose § Routing adopts model-routing. Synthetic astra.",
+       "providerId": "codex",
+       "model": "gpt-6.2-astra",
+       "effort": {
+        "min": "low",
+        "default": "medium",
+        "max": "high"
+       },
+       "permissionMode": "auto",
+       "enabled": true,
+       "fallback": []
+      },
+      {
+       "id": "sonnet",
+       "name": "Sonnet",
+       "recommendedUse": "Synthetic card sonnet.",
+       "providerId": "acp-kira",
+       "model": "custom:bb-pool:claude-sonnet-5-5",
+       "effort": {
+        "min": "low",
+        "default": "medium",
+        "max": "high"
+       },
+       "permissionMode": "full",
+       "enabled": true,
+       "fallback": []
+      },
+      {
+       "id": "sonnet-mwapi",
+       "name": "Sonnet Mwapi",
+       "recommendedUse": "Synthetic card sonnet-mwapi.",
+       "providerId": "acp-kira",
+       "model": "custom:mwapi:claude-sonnet-5-5",
+       "effort": {
+        "min": "low",
+        "default": "medium",
+        "max": "high"
+       },
+       "permissionMode": "full",
+       "enabled": true,
+       "fallback": []
+      },
+      {
+       "id": "mwapi",
+       "name": "Mwapi",
+       "recommendedUse": "Synthetic card mwapi.",
+       "providerId": "acp-mwapi",
+       "model": "claude-sonnet-5-5",
+       "effort": {
+        "min": "low",
+        "default": "medium",
+        "max": "high"
+       },
+       "permissionMode": "full",
+       "enabled": true,
+       "fallback": []
+      },
+      {
+       "id": "opencode",
+       "name": "Opencode",
+       "recommendedUse": "Synthetic card opencode.",
+       "providerId": "acp-opencode",
+       "model": "opencode/big-pickle",
+       "effort": {
+        "min": "low",
+        "default": "medium",
+        "max": "high"
+       },
+       "permissionMode": "full",
+       "enabled": true,
+       "fallback": []
+      },
+      {
+       "id": "google",
+       "name": "Google",
+       "recommendedUse": "Synthetic card google.",
+       "providerId": "acp-google-pool",
+       "model": "gemini-3-pro",
+       "effort": {
+        "min": "low",
+        "default": "medium",
+        "max": "high"
+       },
+       "permissionMode": "full",
+       "enabled": true,
+       "fallback": []
+      },
+      {
+       "id": "ghost",
+       "name": "Ghost",
+       "recommendedUse": "Synthetic card ghost.",
+       "providerId": "ghost-provider",
+       "model": "ghost-1",
+       "effort": {
+        "min": "low",
+        "default": "medium",
+        "max": "high"
+       },
+       "permissionMode": "full",
+       "enabled": true,
+       "fallback": []
+      },
+      {
+       "id": "old-gemini",
+       "name": "Old Gemini",
+       "recommendedUse": "Synthetic card old-gemini.",
+       "providerId": "gemini",
+       "model": "gemini-2.5-pro",
+       "effort": {
+        "min": "low",
+        "default": "medium",
+        "max": "high"
+       },
+       "permissionMode": "full",
+       "enabled": true,
+       "fallback": []
+      },
+      {
+       "id": "sol",
+       "name": "Sol",
+       "recommendedUse": "Synthetic card sol.",
+       "providerId": "codex",
+       "model": "gpt-6.5-sol",
+       "effort": {
+        "min": "low",
+        "default": "medium",
+        "max": "high"
+       },
+       "permissionMode": "auto",
+       "enabled": false,
+       "fallback": []
+      },
+      {
+       "id": "terra",
+       "name": "Terra",
+       "recommendedUse": "Synthetic card terra.",
+       "providerId": "codex",
+       "model": "gpt-6.5-terra",
+       "effort": {
+        "min": "low",
+        "default": "medium",
+        "max": "high"
+       },
+       "permissionMode": "auto",
+       "enabled": true,
+       "fallback": [],
+       "serviceTier": "priority"
+      }
+     ],
+     "default": "builder",
+     "presets": [
+      {
+       "id": "default",
+       "version": 1,
+       "appliedAt": "2026-10-01T00:00:00.000Z"
+      }
+     ],
+     "minted": {}
+    },
+    "projects/proj_plain/project.json": {
+     "projectId": "proj_plain"
+    }
+   },
+   "providers": {
+    "list": {
+     "$throws": "bb provider list failed"
+    },
+    "models": {}
+   }
+  }
+ }
+}

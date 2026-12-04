@@ -1,0 +1,4 @@
+node_modules/
+dist/
+.vitest/
+.export-public-source

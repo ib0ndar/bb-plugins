@@ -1,0 +1,156 @@
+/* One row owns its folded plan. Native editors stay in the conversation. */
+.wp-thread-groups{padding:0 16px 16px;font-size:13px;line-height:1.45}
+.wp-group-label{display:flex;align-items:center;gap:8px;width:100%;text-align:left;cursor:pointer;padding:14px 0 6px;font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted-foreground)}
+.wp-group-label span{color:var(--muted-foreground)}
+.wp-group-label::after{content:"";flex:1;border-top:1px solid color-mix(in srgb,var(--border) 55%,transparent)}
+.wp-group-needsYou>.wp-group-label,.wp-row-needsYou .wp-thread-reason{color:var(--warning,#f2c94c)}
+.wp-group-failed>.wp-group-label,.wp-row-failed .wp-thread-reason{color:var(--destructive,#ef6b6b)}
+/* B2/v1.2: title line opens the chat; the whole metrics line opens the plan. */
+.wp-thread-card{position:relative;min-width:0;padding:4px 0 8px;border-bottom:1px solid transparent}
+.wp-thread-line{min-width:0;padding-right:30px}
+.wp-thread-open{position:static;display:flex;align-items:center;gap:8px;width:100%;min-width:0;height:28px;padding:2px 8px;cursor:pointer;text-align:left;border-radius:calc(var(--radius) - 2px)}
+.wp-thread-open::before,.wp-thread-open::after{content:"";position:absolute;left:0;right:32px;cursor:pointer}
+.wp-thread-open::before{top:0;height:4px}
+.wp-thread-open::after{bottom:0;height:8px}
+.wp-thread-title{flex:1;min-width:0;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;line-height:20px}
+.wp-thread-card[data-unread=true] .wp-thread-title{font-weight:650}
+.wp-thread-unread{width:6px;height:6px;flex:none;border-radius:50%;background:var(--info,#6ab0ff)}
+.wp-thread-line2{display:flex;align-items:center;gap:2px;min-width:0;margin-left:22px}
+/* A delivery note under the row: information only, it never replaces the progress or result line. */
+.wp-thread-note{margin:0 0 0 22px;padding:0 8px;min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;color:var(--muted-foreground);font-size:12px;line-height:18px}
+.wp-thread-metrics{display:flex;align-items:center;gap:10px;box-sizing:border-box;flex:1;height:26px;min-width:0;padding:0 8px;overflow:hidden;white-space:nowrap;color:var(--muted-foreground);font-size:12px;container-type:inline-size}
+/* v1.2: the whole second line toggles the plan; segments are full-height scrub targets. */
+.wp-progress-toggle{cursor:pointer;text-align:left;border-radius:calc(var(--radius) - 2px)}
+.wp-row-progress{display:flex;align-items:center;gap:10px;flex:none;align-self:stretch}
+.wp-progress-segments{display:flex;align-self:stretch;width:min(138px,36cqw);gap:2px}
+.wp-progress-segments i{--wp-seg:var(--border);display:flex;align-items:center;flex:1;min-width:0}
+.wp-progress-segments i::before{content:"";width:100%;height:4px;box-sizing:border-box;border-radius:2px;background:var(--wp-seg);transition:height .1s}
+.wp-progress-segments [data-status=pending]{--wp-seg:color-mix(in srgb,var(--muted-foreground) 40%,var(--background))}
+.wp-progress-segments [data-status=completed]{--wp-seg:var(--success,#4cc38a)}
+.wp-progress-segments [data-status=in_progress]{--wp-seg:var(--info,#6ab0ff)}
+.wp-progress-segments [data-status=needs_input]{--wp-seg:var(--warning,#f2c94c)}
+.wp-progress-segments [data-status=failed]{--wp-seg:var(--destructive,#ef6b6b)}
+.wp-progress-segments i[data-stopped]::before{height:6px;background:none;border:1.25px solid var(--muted-foreground)}
+.wp-progress-segments i[data-scrub]::before{height:8px}
+/* v1.2 slice 2a: one fixed-size pulsing dot per live sub-process (at most three, then +N); pointer targets like segments. */
+.wp-live-dots{display:flex;align-items:center;gap:3px;flex:none;align-self:stretch}
+.wp-progress-segments+.wp-live-dots{margin-left:-4px}
+.wp-live-dots i{display:flex;align-items:center;justify-content:center;flex:none;width:9px;align-self:stretch}
+.wp-live-dots i::before{content:"";width:7px;height:7px;border-radius:50%;background:var(--info,#6ab0ff);animation:wp-live-pulse 1.6s ease-in-out infinite;transition:transform .1s}
+.wp-live-dots i[data-scrub]::before{transform:scale(1.5)}
+.wp-live-more{flex:none;font-size:11px;font-variant-numeric:tabular-nums}
+@keyframes wp-live-pulse{50%{opacity:.4}}
+.wp-progress-count,.wp-thread-age{white-space:nowrap;font-variant-numeric:tabular-nums}
+.wp-thread-age{min-width:0;overflow:hidden;text-overflow:ellipsis}
+.wp-progress-chevron{flex:none;margin-left:-4px;color:var(--muted-foreground);opacity:.45;transition:transform .12s}
+.wp-progress-toggle:hover .wp-progress-chevron,.wp-progress-toggle:focus-visible .wp-progress-chevron,.wp-progress-toggle[aria-expanded=true] .wp-progress-chevron{opacity:1;color:var(--foreground)}
+.wp-progress-toggle[aria-expanded=true] .wp-progress-chevron{transform:rotate(90deg)}
+.wp-scrub{display:flex;align-items:center;gap:6px;flex:1;min-width:0}
+.wp-scrub>*{flex:none}
+.wp-scrub .wp-scrub-text{flex:0 1000 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;color:var(--foreground)}
+/* A background readout has no title to shrink: its details give way last, so line 2 never overflows. */
+.wp-scrub .wp-scrub-detail{flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis}
+.wp-scrub-mark{font-variant-numeric:tabular-nums}
+.wp-scrub-mark[data-status=completed]{color:var(--success,#4cc38a)}
+.wp-scrub-mark[data-status=in_progress]{color:var(--info,#6ab0ff)}
+.wp-scrub-mark[data-status=needs_input]{color:var(--warning,#f2c94c)}
+.wp-scrub-mark[data-status=failed]{color:var(--destructive,#ef6b6b)}
+.wp-status-mark[data-state=stopped]{color:var(--wp-mark-idle,var(--muted-foreground))}
+/* Finished: one line; the existing row Resolve action takes the count/age slot on hover or focus. */
+.wp-thread-card.wp-row-finished{padding:2px 0}
+.wp-row-finished .wp-thread-line{display:flex;align-items:center;gap:8px}
+.wp-row-finished .wp-thread-open{flex:1;width:auto}
+.wp-finished-meta{flex:none;min-width:84px;text-align:right;white-space:nowrap;color:var(--muted-foreground);font-size:12px;font-variant-numeric:tabular-nums}
+.wp-row-finished .wp-row-actions{top:2px}
+.wp-thread-card.wp-row-finished .wp-row-resolve{display:flex;gap:4px;right:30px;top:2px;width:auto;max-width:84px;height:28px;padding:0 6px;transform:none;opacity:0;pointer-events:none;color:var(--success,#4cc38a);font-size:12px;font-weight:600}
+.wp-row-finished .wp-row-resolve::after{content:attr(aria-label);min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.wp-row-finished .wp-row-resolve svg{flex:none;width:14px;height:14px}
+.wp-row-finished:is(:hover,:focus-within) .wp-row-resolve{opacity:1;pointer-events:auto}
+.wp-row-finished:is(:hover,:focus-within) .wp-row-resolve:disabled{opacity:.55}
+.wp-row-finished:has(.wp-row-resolve):is(:hover,:focus-within) .wp-finished-meta{visibility:hidden}
+.wp-thread-card .wp-row-actions{position:absolute;right:0;top:4px;width:28px;height:28px;transform:none;opacity:0;pointer-events:none}
+.wp-thread-card:hover .wp-row-actions,.wp-thread-card:focus-within .wp-row-actions{opacity:1;pointer-events:auto}
+.wp-thread-card .wp-row-resolve{display:none}
+.wp-group-unread>.wp-group-label,.wp-group-unread>.wp-group-label span{color:var(--info,#6ab0ff)}
+.wp-task-toolbar .wp-new-button{margin-left:auto;white-space:nowrap;display:inline-flex;align-items:center;justify-content:center;gap:6px;flex:none;min-height:28px;padding:0 10px;border:1px solid var(--border);border-radius:6px;font-size:12px;background:var(--secondary);color:var(--foreground);cursor:pointer}
+.wp-thread-expanded{margin:4px 0 0 14px;border-left:1px solid var(--border);padding-left:15px}
+.wp-flat-steps{list-style:none;padding:4px 8px 4px 4px;margin:0}
+.wp-flat-steps li{display:flex;gap:8px;height:28px;min-height:28px;box-sizing:border-box;align-items:center;padding:0 6px;font-size:12.5px;border-radius:calc(var(--radius) - 2px)}
+.wp-flat-steps .wp-status-mark{flex:none;margin-top:0}
+.wp-step-text{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:left}
+.wp-flat-steps small{display:block;color:var(--muted-foreground);font-size:12px}
+.wp-flat-steps [data-status=completed],.wp-flat-steps [data-status=pending]{color:var(--muted-foreground)}
+.wp-flat-steps li:is([data-status=in_progress],[data-status=needs_input],[data-status=failed]){font-weight:600}
+.wp-flat-steps li[data-scrub]{background:var(--state-hover,var(--accent));color:var(--foreground)}
+.wp-flat-steps .wp-step-fold{padding:0}
+.wp-step-fold>button{display:flex;align-items:center;gap:8px;width:100%;min-width:0;height:28px;padding:0 6px;cursor:pointer;text-align:left;font-size:12px;color:var(--muted-foreground);border-radius:calc(var(--radius) - 2px)}
+.wp-step-fold>button:hover{background:var(--state-hover,var(--accent));color:var(--foreground)}
+.wp-step-fold>button>svg:last-child{flex:none;transition:transform .12s}
+.wp-step-fold>button[aria-expanded=true]>svg:last-child{transform:rotate(90deg)}
+.wp-fold-pad{display:flex;flex:none;width:12px}
+@media(prefers-reduced-motion:reduce){.wp-progress-chevron,.wp-step-fold>button>svg,.wp-progress-segments i::before,.wp-live-dots i::before{transition:none}.wp-live-dots i::before{animation:none}.wp-git-badge[data-badge=ciRunning] i{animation:none;border-color:var(--wp-tone)}}
+.wp-flat-steps [data-status=failed] small{color:var(--destructive,#ef6b6b)}
+.wp-flat-steps .wp-helper-line{padding:0}
+.wp-helper-open{display:flex;align-items:center;gap:8px;width:100%;min-width:0;min-height:28px;padding:0 6px;border-radius:calc(var(--radius) - 2px);cursor:pointer;text-align:left}
+/* Expansion-only chip: a helper's role or `background`; the row itself has none (B2). */
+.wp-helper-role{margin-left:auto;flex:none;max-width:40%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding:0 5px;border-radius:4px;background:var(--muted,var(--secondary));color:var(--muted-foreground);font-size:10.5px;font-weight:500;line-height:16px}
+.wp-thread-card [data-testid=row-error]{margin:4px 8px 0;color:var(--destructive-text,var(--destructive));font-size:12px}
+.wp-thread-open[aria-current=location],.wp-helper-open[aria-current=location]{background:var(--surface-selected,var(--accent));color:var(--foreground)}
+.wp-thread-groups button:focus-visible,.wp-task-toolbar button:focus-visible{outline:2px solid var(--ring);outline-offset:2px}
+.wp-flat-steps li[data-status=skipped] .wp-step-text{color:var(--muted-foreground);text-decoration:line-through}
+.wp-skipped-mark{display:inline-block;flex:none;width:12px;text-align:center;color:var(--muted-foreground)}
+
+/* Task Board reuses the sidebar's host-owned menu; only its row placement differs. */
+/* Keep the programmatic focus target accessible without a second visible title. */
+.wp-task-heading{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);clip-path:inset(50%);white-space:nowrap;border:0}
+.wp-task-toolbar .wp-new-button{margin-left:auto;height:28px;box-sizing:border-box;padding:0 8px}
+/* One read-status slot survives loading, refresh, failure and recovery. */
+.wp-task-load-notice{display:flex;align-items:center;gap:8px;height:32px;min-height:32px;padding:0 12px;font-size:12px;box-sizing:border-box;color:var(--muted-foreground)}
+.wp-task-load-notice>span:first-child{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.wp-task-load-notice>span:last-child{flex:0 0 44px;text-align:right}
+.wp-task-load-notice button{text-decoration:underline}
+
+.wp-thread-open:hover,.wp-helper-open:hover,.wp-progress-toggle:hover{background:var(--state-hover,var(--accent))}
+.wp-thread-card:has(.wp-row-actions[aria-expanded=true]) .wp-row-actions{opacity:1;pointer-events:auto}
+
+/* v1.2 slice 3: one git icon. Shape tone = how far the change got; the corner badge = what is in the way. */
+.wp-thread-groups [data-tone]{--wp-tone:var(--muted-foreground)}
+.wp-thread-groups [data-tone=warn]{--wp-tone:var(--warning,#f2c94c)}
+.wp-thread-groups [data-tone=ok]{--wp-tone:var(--success,#4cc38a)}
+.wp-thread-groups [data-tone=bad]{--wp-tone:var(--destructive,#ef6b6b)}
+.wp-thread-groups [data-tone=run]{--wp-tone:var(--info,#6ab0ff)}
+.wp-thread-groups [data-tone=merged]{--wp-tone:#a371f7}
+.wp-git-icon{position:relative;display:grid;place-items:center;flex:none;width:26px;height:26px;border-radius:calc(var(--radius) - 2px);color:var(--wp-tone);cursor:default}
+a.wp-git-icon{cursor:pointer}
+.wp-git-icon:is(:hover,[data-scrub]){background:color-mix(in srgb,var(--wp-tone) 18%,transparent)}
+.wp-git-icon:focus-visible{outline:2px solid var(--ring);outline-offset:1px}
+.wp-git-badge{position:absolute;right:0;bottom:1px;display:grid;place-items:center;width:12px;height:12px;border-radius:50%;background:var(--background);color:var(--wp-tone)}
+.wp-git-badge i{box-sizing:border-box;border-radius:50%}
+.wp-git-badge[data-badge=uncommitted] i{width:7px;height:7px;background:var(--wp-tone)}
+.wp-git-badge[data-badge=ciRunning] i{width:9px;height:9px;border:2px solid color-mix(in srgb,var(--wp-tone) 28%,transparent);border-top-color:var(--wp-tone);animation:wp-git-spin 1.1s linear infinite}
+@keyframes wp-git-spin{to{transform:rotate(360deg)}}
+.wp-scrub-mark[data-tone]{color:var(--wp-tone)}
+/* The readout is replaced when the icon loses focus, which a press on line 2 causes; a press landing on text that is then removed
+   would lose its click, so the readout is never the press target. */
+.wp-progress-toggle .wp-scrub{pointer-events:none}
+.wp-row-finished .wp-git-icon{margin-right:-4px}
+/* "Resolve anyway" is wider than the count/age slot it takes on hover. */
+.wp-row-finished[data-git-hold] .wp-finished-meta{min-width:128px}
+.wp-thread-card.wp-row-finished[data-git-hold] .wp-row-resolve{max-width:128px;color:var(--warning,#f2c94c)}
+/* Landing track: the last line of the open plan; hovering the row icon highlights it. */
+.wp-landing{display:flex;align-items:center;min-width:0;height:28px;box-sizing:border-box;margin:2px 8px 4px 4px;padding:0 6px;border-top:1px dashed var(--border);font-size:11.5px;color:var(--muted-foreground)}
+.wp-landing[data-scrub]{background:var(--state-hover,var(--accent));border-radius:0 0 calc(var(--radius) - 2px) calc(var(--radius) - 2px)}
+.wp-landing-node{display:grid;place-items:center;flex:none;width:18px;height:18px;color:color-mix(in srgb,var(--muted-foreground) 38%,transparent)}
+.wp-landing-node:not([data-tone=pending]){color:var(--wp-tone)}
+.wp-landing-line{flex:none;width:11px;height:1.5px;background:color-mix(in srgb,var(--muted-foreground) 25%,transparent)}
+.wp-landing-line[data-reached]{background:color-mix(in srgb,var(--muted-foreground) 75%,transparent)}
+.wp-landing-text{flex:0 1 auto;min-width:0;margin-left:11px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.wp-landing-text>[data-tone]{color:var(--foreground)}
+/* Resolve landed sits on the Finished heading line, outside its collapse button. */
+.wp-group-head{display:flex;align-items:center;gap:8px;min-width:0}
+.wp-group-head>.wp-group-label{flex:1;min-width:0}
+.wp-group-action{flex:none;padding:14px 0 6px;font-size:11.5px;color:var(--muted-foreground);cursor:pointer;opacity:.75;transition:opacity .12s}
+.wp-group-head:hover .wp-group-action,.wp-group-action:focus-visible{opacity:1}
+.wp-group-action:hover{color:var(--success,#4cc38a)}
+.wp-group-action:disabled{cursor:default;opacity:.5}
+.wp-group-error{margin:0 0 4px;color:var(--destructive-text,var(--destructive));font-size:12px}

@@ -1,0 +1,16 @@
+:root{--wp-mark-needs:var(--warning,#f2c94c);--wp-mark-failed:var(--destructive,#ff6b5e);--wp-mark-working:var(--info,#6ab0ff);--wp-mark-idle:var(--muted-foreground,#9a9a9a);--wp-mark-waiting:var(--muted-foreground,#9a9a9a);--wp-mark-resolved:var(--success,#4cc38a)}
+.wp-status-mark{flex-shrink:0;display:inline-block;vertical-align:middle;color:var(--wp-mark-resolved)}
+.wp-status-mark[data-state=needsYou]{color:var(--wp-mark-needs)}
+.wp-status-mark[data-state=failed]{color:var(--wp-mark-failed)}
+.wp-status-mark[data-state=working]{color:var(--wp-mark-working);animation:wp-mark-spin .9s linear infinite}
+.wp-status-mark[data-state=ready]{color:var(--wp-mark-idle)}
+.wp-status-mark[data-state=waiting]{color:var(--wp-mark-waiting)}
+.wp-unread-marker{display:inline-block;width:6px;height:6px;border-radius:50%;background:var(--foreground);opacity:1;flex-shrink:0}
+.wp-overview-row[data-unread=true] .wp-task-title{font-weight:600}
+@keyframes wp-mark-spin{to{transform:rotate(360deg)}}
+@media(prefers-reduced-motion:reduce){.wp-status-mark[data-state=working]{animation:none}}
+
+/* Retained aggregate activity is last-observed; row-local live marks remain independent. */
+[data-wp-counts-stale] .wp-status-mark[data-state=working]{animation:none}
+
+.wp-status-mark[data-state=unread]{color:var(--info,#6ab0ff)}

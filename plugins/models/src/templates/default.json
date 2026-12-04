@@ -1,0 +1,95 @@
+[
+  {
+    "id": "architect",
+    "name": "Architect",
+    "recommendedUse": "High-price model: architecture, system design, hard bugs others failed on. Only when the owner asks. Do not use for routine coding.",
+    "providerId": "claude-code",
+    "model": "claude-opus-5-5",
+    "effort": {
+      "min": "high",
+      "default": "high",
+      "max": "high"
+    },
+    "permissionMode": "accept-edits",
+    "enabled": true,
+    "fallback": [
+      "code-heavy"
+    ],
+    "autoFallback": false,
+    "explicitOnly": true
+  },
+  {
+    "id": "code-heavy",
+    "name": "Code Heavy",
+    "recommendedUse": "Large coding changes, multi-file refactors, debugging. Do not use for UI copy or small chores.",
+    "providerId": "codex",
+    "model": "gpt-6.1-sol",
+    "effort": {
+      "min": "medium",
+      "default": "medium",
+      "max": "high"
+    },
+    "permissionMode": "accept-edits",
+    "enabled": true,
+    "fallback": [
+      "general"
+    ],
+    "autoFallback": false,
+    "explicitOnly": false
+  },
+  {
+    "id": "design",
+    "name": "Design",
+    "recommendedUse": "Screens, UX, copy, visual work and documents for people. Do not use for large backend changes.",
+    "providerId": "claude-code",
+    "model": "claude-sonnet-5-5",
+    "effort": {
+      "min": "medium",
+      "default": "medium",
+      "max": "high"
+    },
+    "permissionMode": "accept-edits",
+    "enabled": true,
+    "fallback": [
+      "general"
+    ],
+    "autoFallback": false,
+    "explicitOnly": false
+  },
+  {
+    "id": "general",
+    "name": "General",
+    "recommendedUse": "Everything else: research, plans, reviews, mixed tasks.",
+    "providerId": "claude-code",
+    "model": "claude-sonnet-5-5",
+    "effort": {
+      "min": "low",
+      "default": "medium",
+      "max": "medium"
+    },
+    "permissionMode": "accept-edits",
+    "enabled": true,
+    "fallback": [
+      "quick"
+    ],
+    "autoFallback": false,
+    "explicitOnly": false
+  },
+  {
+    "id": "quick",
+    "name": "Quick",
+    "recommendedUse": "Cheapest: lookups, summaries, renames, routine chores. Do not use for anything that needs judgment.",
+    "providerId": "codex",
+    "model": "gpt-6-luna",
+    "effort": {
+      "min": "low",
+      "default": "low",
+      "max": "low"
+    },
+    "permissionMode": "accept-edits",
+    "enabled": true,
+    "fallback": [],
+    "autoFallback": false,
+    "explicitOnly": false
+  }
+]

@@ -1,0 +1,81 @@
+{
+  "name": "bb-plugin-wprojects",
+  "version": "0.1.0",
+  "license": "MIT",
+  "keywords": ["bb-plugin", "projects", "coordinator", "orchestration", "multi-agent", "task-board", "delegation"],
+  "private": true,
+  "wprojects": {
+    "requires": "models.v1"
+  },
+  "type": "module",
+  "engines": {
+    "bb": ">=0.51.0",
+    "bbPluginSdk": ">=0.6.216"
+  },
+  "bb": {
+    "name": "WProjects [Experimental]",
+    "description": "Run a project from one coordinator thread that briefs child threads, tracks their results on a board, and keeps a project brain.",
+    "branding": {
+      "icon": "Columns"
+    },
+    "server": "./src/server/index.ts",
+    "app": "./src/app/index.ts",
+    "skills": [
+      "skills"
+    ],
+    "themes": [
+      {
+        "id": "wprojects",
+        "name": "WProjects",
+        "description": "Neutral chrome, Inter and IBM Plex Mono. Light and dark.",
+        "css": "./themes/wprojects.css"
+      },
+      {
+        "id": "wprojects-rubik",
+        "name": "WProjects · Rubik",
+        "description": "WProjects palette with Rubik text and IBM Plex Mono.",
+        "css": "./themes/wprojects-rubik.css"
+      }
+    ]
+  },
+  "bbMarketplace": {
+    "category": "tasks-and-workflows",
+    "secondaryCategories": ["thread-management"]
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "build": "bb plugin build .",
+    "test": "sh -c 'vitest run && node --experimental-strip-types --test e2e/live/harness.test.mjs \"$@\"' test",
+    "e2e": "node --experimental-strip-types e2e/run.ts"
+  },
+  "dependencies": {
+    "@radix-ui/react-scroll-area": "1.2.14",
+    "@radix-ui/react-slot": "^1.5.0",
+    "class-variance-authority": "^0.7.1",
+    "clsx": "^2.1.1",
+    "lucide-react": "^1.63.0",
+    "tailwind-merge": "^3.7.0",
+    "zod": "^4.6.5"
+  },
+  "devDependencies": {
+    "@get-bb/plugin-sdk": "0.6.216",
+    "@testing-library/react": "^16.3.0",
+    "@types/better-sqlite3": "^7.6.13",
+    "@types/node": "^22.0.0",
+    "@types/react": "^19.3.0",
+    "@types/react-dom": "^19.0.0",
+    "better-sqlite3": "^12.0.0",
+    "cron-parser": "5.10.2",
+    "hono": "^4.13.14",
+    "jsdom": "^26.1.0",
+    "playwright": "1.62.1",
+    "react": "^19.0.0",
+    "react-dom": "^19.0.0",
+    "typescript": "^5.7.0",
+    "vitest": "^5.0.5"
+  },
+  "allowScripts": {
+    "better-sqlite3@12.11.1": true,
+    "esbuild@0.28.2": true
+  }
+}

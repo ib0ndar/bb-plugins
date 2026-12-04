@@ -1,0 +1,20 @@
+{
+  "finalSourceSha": "abdd0918143be61799164505245236b0c9da4997",
+  "finalTree": "40feba4da460c73fdee266cdc16ed42070a822df",
+  "sourceHashes": {
+    "packages/db/drizzle/0154_curious_venus.sql": "0bc72f94108d1fd5c941588d4c0acd15d939c2816e0cad1e10426cf4972bf774",
+    "packages/server-contract/src/api/threads.ts": "00788ce07a590d32d209227efed397809cfea325c89de2b3b823c216139ffd69",
+    "packages/server-contract/src/api/system.ts": "34c4f80f2f0a8283e0cafbffbf68e4c26af59e7375f5cfebe633ed3ac9a18d2a",
+    "apps/server/src/services/threads/queue-snapshot.ts": "6cc4dde96faedce3b7532a574e21e46fcdd77fb453ef068b21a5709b1e7cc5ae",
+    "apps/server/src/services/threads/thread-send-intake.ts": "189958840850e71eda9613fe80b291a58195a387b2935e6a0c66b86ffe3ce132",
+    "apps/server/src/services/threads/send-intake-worker.ts": "eee61bb951e8a027af4834404f955df71ff4a143a5050731e4ad9cb614e52564",
+    "apps/server/src/services/plugins/plugin-mentions.ts": "fba6697314793e051962ee3ff2e8d10571be16371b84b7223246d009f4a9ec97",
+    "apps/app/src/components/thread/timeline/PendingSendControls.tsx": "224a5442988394b16580b7de33d62d526219f6ded1bf61d7906415eea202f0d2",
+    "apps/app/src/components/thread/timeline/pending-send-presentation.ts": "18daeb221fd6a071163c9af13467bec02a22c7f4bc0a4018139545f6e815478f",
+    "packages/client-core/src/pending-send-overlay.ts": "be572c5d899135efc5857fcc97569a7474dc757444e60fd0e4ef1d986f243a95"
+  },
+  "packageRuntimeHash": null,
+  "packageFrontendHashes": null,
+  "state": "EXPECTED_FINAL_SOURCE_ONLY_PACKAGE_NOT_BUILT",
+  "rule": "Package manifest.fork_sha MUST equal finalSourceSha; independently verify built runtime and served frontend hashes; null hashes are MISSING not evidence."
+}

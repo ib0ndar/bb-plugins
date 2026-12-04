@@ -1,0 +1,25 @@
+.wp-pulse,.wp-pulse-item{display:inline-flex;align-items:center;gap:5px}
+.wp-pulse{flex-wrap:wrap;font-size:12px;font-weight:400}
+.wp-pulse-item[data-muted=true]{color:var(--muted-foreground)}
+.wp-pulse-separator{color:var(--muted-foreground);margin:0 2px}
+.wp-pulse-short{display:none}
+.wp-pulse-compact .wp-pulse-full,.wp-pulse-compact .wp-pulse-separator{display:none}
+.wp-pulse-compact .wp-pulse-short{display:inline}
+
+.wp-threads-header.wp-threads-pulse{width:auto;min-width:28px;gap:8px;padding:4px 6px;color:var(--foreground)}
+.wp-threads-header.wp-threads-pulse.wp-threads-compact{width:auto;min-width:44px}
+.wp-threads-header.wp-threads-pulse:focus-visible{outline:2px solid var(--ring);outline-offset:2px}
+.wp-pulse-item[data-pulse-state=needsYou]{color:var(--wp-mark-needs)}
+.wp-pulse-item[data-pulse-state=failed]{color:var(--wp-mark-failed)}
+.wp-pulse-item[data-pulse-state=working]{color:var(--wp-mark-working)}
+
+/* Content owns the header action width; the host owns its placement. */
+.wp-threads-action{display:flex;align-items:center;justify-content:flex-end;min-width:0;max-width:100%;width:max-content;flex:0 1 auto;position:relative}
+.wp-threads-header.wp-threads-pulse{height:auto;min-height:28px;max-width:100%;justify-content:flex-end}
+.wp-threads-pulse .wp-pulse{flex-wrap:nowrap;white-space:nowrap}
+.wp-threads-header.wp-threads-pulse.wp-threads-compact{min-height:44px}
+.wp-pulse-counts{font-variant-numeric:tabular-nums;gap:8px}
+.wp-pulse-item[data-pulse-state=ready]{color:var(--muted-foreground)}
+.wp-threads-action .wp-threads-error-trigger{position:static;flex-shrink:0}
+
+.wp-threads-action>.wp-threads-header .wp-pulse{min-height:18px}

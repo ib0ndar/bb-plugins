@@ -1,0 +1,27 @@
+{
+ "source": "control c2e74551->c2e74551, harness e5db5a44, after phase (cold reload), 2026-11-18",
+ "before": [
+  {
+   "key": "route-outcome-observed:activity/thr_i6tyvqvr9q",
+   "value": "{\"updatedAt\":1795026406100,\"status\":\"active\"}",
+   "updated_at": 1795026408686
+  },
+  {
+   "key": "route-outcome-observed:host/thr_i6tyvqvr9q",
+   "value": "{\"seq\":6,\"requests\":{\"creq_7v8crkepbn\":{\"kind\":\"owner\",\"seq\":1}},\"turns\":[{\"id\":\"da56269c9b-t1\",\"kind\":\"owner\",\"seq\":1,\"running\":true,\"requestId\":\"creq_7v8crkepbn\"}],\"ownerEpisode\":{\"requestId\":\"creq_7v8crkepbn\",\"seq\":1,\"closed\":false,\"turnId\":\"da56269c9b-t1\"},\"active\":{\"id\":\"da56269c9b-t1\",\"kind\":\"owner\",\"seq\":1,\"running\":true,\"requestId\":\"creq_7v8crkepbn\"},\"latest\":{\"id\":\"da56269c9b-t1\",\"kind\":\"owner\",\"seq\":1,\"running\":true,\"requestId\":\"creq_7v8crkepbn\"},\"latestWork\":{\"id\":\"da56269c9b-t1\",\"kind\":\"owner\",\"seq\":1,\"running\":true,\"requestId\":\"creq_7v8crkepbn\"}}",
+   "updated_at": 1795026406111
+  }
+ ],
+ "after": [
+  {
+   "key": "route-outcome-observed:activity/thr_i6tyvqvr9q",
+   "value": "{\"updatedAt\":1795026946875,\"status\":\"idle\"}",
+   "updated_at": 1795026946926
+  },
+  {
+   "key": "route-outcome-observed:host/thr_i6tyvqvr9q",
+   "value": "{\"seq\":25,\"requests\":{\"creq_7v8crkepbn\":{\"kind\":\"owner\",\"seq\":1},\"creq_nq4i5x6ax5\":{\"kind\":\"owner\",\"seq\":12,\"originRequestId\":\"creq_7v8crkepbn\"},\"creq_tvkjmyn7hf\":{\"kind\":\"reminder\",\"seq\":20,\"logicalTurn\":\"da0070a824-t1\"}},\"turns\":[{\"id\":\"da56269c9b-t1\",\"kind\":\"owner\",\"seq\":1,\"running\":false,\"requestId\":\"creq_7v8crkepbn\",\"endedAt\":1795026878292},{\"id\":\"da0070a824-t1\",\"kind\":\"owner\",\"seq\":12,\"running\":false,\"originRequestId\":\"creq_7v8crkepbn\",\"requestId\":\"creq_nq4i5x6ax5\",\"endedAt\":1795026946589},{\"id\":\"da0070a824-t2\",\"kind\":\"reminder\",\"seq\":20,\"running\":false,\"logicalTurn\":\"da0070a824-t1\",\"requestId\":\"creq_tvkjmyn7hf\",\"endedAt\":1795026946871}],\"ownerEpisode\":{\"requestId\":\"creq_7v8crkepbn\",\"seq\":1,\"closed\":true,\"turnId\":\"da56269c9b-t1\"},\"latest\":{\"id\":\"da0070a824-t2\",\"kind\":\"reminder\",\"seq\":20,\"running\":false,\"logicalTurn\":\"da0070a824-t1\",\"requestId\":\"creq_tvkjmyn7hf\",\"endedAt\":1795026946871},\"latestWork\":{\"id\":\"da0070a824-t1\",\"kind\":\"owner\",\"seq\":12,\"running\":false,\"originRequestId\":\"creq_7v8crkepbn\",\"requestId\":\"creq_nq4i5x6ax5\",\"endedAt\":1795026946589},\"rowAt\":1795026946875}",
+   "updated_at": 1795026947059
+  }
+ ]
+}

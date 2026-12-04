@@ -1,0 +1,9 @@
+/* Plugin-only surfaces. Also bundled with shell.css for other active themes. */
+:root, .light {
+  --wp-scrim: #12121299;
+  --wp-shadow-float: 0 8px 32px #0003;
+}
+.dark {
+  --wp-scrim: #0a0a0acc;
+  --wp-shadow-float: 0 8px 32px #000a;
+}

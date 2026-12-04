@@ -1,0 +1,283 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`reads identical state for a pending coordinator 1`] = `
+{
+  "agents": undefined,
+  "attentionCount": 1,
+  "outcomes": {
+    "coord": {
+      "since": 100,
+    },
+    "d0": {
+      "nextActor": "coordinator",
+      "route": {
+        "deliveryDeferred": "parent-choice",
+        "deliveryFailed": false,
+        "failedTwice": false,
+        "loop": false,
+        "queued": true,
+        "retried": false,
+        "retrying": false,
+      },
+      "since": 100,
+      "taskManaged": true,
+      "taskReason": "Result waiting for parent choice",
+      "taskStatus": "ready",
+    },
+    "d1": {
+      "nextActor": null,
+      "route": {
+        "deliveryFailed": false,
+        "failedTwice": false,
+        "loop": false,
+        "queued": false,
+        "retried": false,
+        "retrying": false,
+      },
+      "since": 101,
+      "taskManaged": true,
+      "taskStatus": "done",
+    },
+    "d2": {
+      "nextActor": "coordinator",
+      "route": {
+        "deliveryFailed": false,
+        "failedTwice": false,
+        "loop": false,
+        "queued": false,
+        "retried": false,
+        "retrying": false,
+      },
+      "since": 102,
+      "taskManaged": true,
+      "taskStatus": "ready",
+    },
+    "d3": {
+      "nextActor": "coordinator",
+      "route": {
+        "deliveryFailed": false,
+        "failedTwice": false,
+        "loop": false,
+        "queued": false,
+        "retried": false,
+        "retrying": false,
+      },
+      "since": 103,
+      "taskManaged": true,
+      "taskStatus": "ready",
+    },
+    "helper": {
+      "nextActor": "agent",
+      "route": {
+        "deliveryFailed": false,
+        "failedTwice": false,
+        "loop": false,
+        "queued": false,
+        "retried": false,
+        "retrying": false,
+      },
+      "since": 120,
+      "taskManaged": true,
+      "taskStatus": "working",
+    },
+  },
+  "questions": {
+    "coord": {
+      "kind": "user_question",
+    },
+  },
+  "rows": {
+    "failed": 0,
+    "needsYou": 1,
+    "ready": 2,
+    "resolved": 1,
+    "waiting": 0,
+    "working": 1,
+  },
+  "running": {
+    "used": 1,
+  },
+}
+`;
+
+exports[`reads identical state for a quiet coordinator 1`] = `
+{
+  "agents": undefined,
+  "attentionCount": 0,
+  "outcomes": {
+    "d0": {
+      "nextActor": "coordinator",
+      "route": {
+        "deliveryFailed": false,
+        "failedTwice": false,
+        "loop": false,
+        "queued": true,
+        "retried": false,
+        "retrying": false,
+      },
+      "since": 100,
+      "taskManaged": true,
+      "taskStatus": "ready",
+    },
+    "d1": {
+      "nextActor": null,
+      "route": {
+        "deliveryFailed": false,
+        "failedTwice": false,
+        "loop": false,
+        "queued": false,
+        "retried": false,
+        "retrying": false,
+      },
+      "since": 101,
+      "taskManaged": true,
+      "taskStatus": "done",
+    },
+    "d2": {
+      "nextActor": "coordinator",
+      "route": {
+        "deliveryFailed": false,
+        "failedTwice": false,
+        "loop": false,
+        "queued": false,
+        "retried": false,
+        "retrying": false,
+      },
+      "since": 102,
+      "taskManaged": true,
+      "taskStatus": "ready",
+    },
+    "d3": {
+      "nextActor": "coordinator",
+      "route": {
+        "deliveryFailed": false,
+        "failedTwice": false,
+        "loop": false,
+        "queued": false,
+        "retried": false,
+        "retrying": false,
+      },
+      "since": 103,
+      "taskManaged": true,
+      "taskStatus": "ready",
+    },
+    "helper": {
+      "nextActor": "agent",
+      "route": {
+        "deliveryFailed": false,
+        "failedTwice": false,
+        "loop": false,
+        "queued": false,
+        "retried": false,
+        "retrying": false,
+      },
+      "since": 120,
+      "taskManaged": true,
+      "taskStatus": "working",
+    },
+  },
+  "questions": {},
+  "rows": {
+    "failed": 0,
+    "needsYou": 0,
+    "ready": 2,
+    "resolved": 1,
+    "waiting": 0,
+    "working": 1,
+  },
+  "running": {
+    "used": 1,
+  },
+}
+`;
+
+exports[`reads identical state for a running coordinator 1`] = `
+{
+  "agents": undefined,
+  "attentionCount": 0,
+  "outcomes": {
+    "d0": {
+      "nextActor": "coordinator",
+      "route": {
+        "deliveryFailed": false,
+        "failedTwice": false,
+        "loop": false,
+        "queued": true,
+        "retried": false,
+        "retrying": false,
+      },
+      "since": 100,
+      "taskManaged": true,
+      "taskStatus": "ready",
+    },
+    "d1": {
+      "nextActor": null,
+      "route": {
+        "deliveryFailed": false,
+        "failedTwice": false,
+        "loop": false,
+        "queued": false,
+        "retried": false,
+        "retrying": false,
+      },
+      "since": 101,
+      "taskManaged": true,
+      "taskStatus": "done",
+    },
+    "d2": {
+      "nextActor": "coordinator",
+      "route": {
+        "deliveryFailed": false,
+        "failedTwice": false,
+        "loop": false,
+        "queued": false,
+        "retried": false,
+        "retrying": false,
+      },
+      "since": 102,
+      "taskManaged": true,
+      "taskStatus": "ready",
+    },
+    "d3": {
+      "nextActor": "coordinator",
+      "route": {
+        "deliveryFailed": false,
+        "failedTwice": false,
+        "loop": false,
+        "queued": false,
+        "retried": false,
+        "retrying": false,
+      },
+      "since": 103,
+      "taskManaged": true,
+      "taskStatus": "ready",
+    },
+    "helper": {
+      "nextActor": "agent",
+      "route": {
+        "deliveryFailed": false,
+        "failedTwice": false,
+        "loop": false,
+        "queued": false,
+        "retried": false,
+        "retrying": false,
+      },
+      "since": 120,
+      "taskManaged": true,
+      "taskStatus": "working",
+    },
+  },
+  "questions": {},
+  "rows": {
+    "failed": 0,
+    "needsYou": 0,
+    "ready": 2,
+    "resolved": 1,
+    "waiting": 0,
+    "working": 1,
+  },
+  "running": {
+    "used": 1,
+  },
+}
+`;

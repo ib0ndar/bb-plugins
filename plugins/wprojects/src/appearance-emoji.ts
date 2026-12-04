@@ -1,0 +1,17 @@
+export const EMOJI: {e: string; n: string}[] = [
+  {e:'🚀',n:'rocket launch ship'},{e:'🛠️',n:'tools build'},{e:'⚙️',n:'gear settings'},{e:'🧪',n:'test tube lab'},
+  {e:'🧩',n:'puzzle piece'},{e:'📦',n:'package box'},{e:'📚',n:'books study'},{e:'🗂️',n:'folders files'},
+  {e:'🗺️',n:'map plan'},{e:'🎯',n:'target goal'},{e:'🔬',n:'microscope research'},{e:'🧠',n:'brain mind'},
+  {e:'💡',n:'idea bulb'},{e:'⚡',n:'bolt fast'},{e:'🔥',n:'fire hot'},{e:'⭐',n:'star'},
+  {e:'✨',n:'sparkles new'},{e:'🌱',n:'seedling grow'},{e:'🌊',n:'wave flow'},{e:'🏗️',n:'construction crane'},
+  {e:'🧱',n:'brick block'},{e:'🔧',n:'wrench fix'},{e:'🔩',n:'bolt screw'},{e:'🪄',n:'magic wand'},
+  {e:'📈',n:'chart up growth'},{e:'📉',n:'chart down'},{e:'📊',n:'bar chart data'},{e:'🧾',n:'receipt invoice'},
+  {e:'💰',n:'money bag'},{e:'🛒',n:'cart shop'},{e:'🏦',n:'bank'},{e:'💳',n:'card pay'},
+  {e:'🔐',n:'lock secure'},{e:'🔑',n:'key access'},{e:'🛡️',n:'shield guard'},{e:'🧭',n:'compass direction'},
+  {e:'🛰️',n:'satellite'},{e:'🌐',n:'globe web'},{e:'💻',n:'laptop code'},{e:'🖥️',n:'desktop screen'},
+  {e:'⌨️',n:'keyboard'},{e:'📱',n:'phone mobile'},{e:'🤖',n:'robot agent'},{e:'🐙',n:'octopus'},
+  {e:'🦊',n:'fox'},{e:'🐈',n:'cat'},{e:'🐺',n:'wolf'},{e:'🦉',n:'owl'},
+  {e:'🐝',n:'bee'},{e:'🦋',n:'butterfly'},{e:'🌵',n:'cactus'},{e:'🍀',n:'clover luck'},
+  {e:'🍊',n:'orange'},{e:'🍇',n:'grapes'},{e:'☕',n:'coffee'},{e:'🎧',n:'headphones'},
+  {e:'🎨',n:'palette design'},{e:'🎬',n:'clapper video'},{e:'🎮',n:'gamepad game'},{e:'🏆',n:'trophy win'},
+];

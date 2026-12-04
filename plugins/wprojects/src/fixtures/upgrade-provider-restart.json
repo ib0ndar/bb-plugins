@@ -1,0 +1,40 @@
+{
+  "before": [
+    {
+      "key": "route-outcome-observed:activity/thr_i6nwcpht3b",
+      "value": "{\"updatedAt\":1794493687511,\"status\":\"active\"}",
+      "updated_at": 1794493689850
+    },
+    {
+      "key": "route-outcome-observed:host/thr_i6nwcpht3b",
+      "value": "{\"seq\":6,\"requests\":{\"creq_9b8uh68qa6\":{\"kind\":\"owner\",\"seq\":1}},\"turns\":[{\"id\":\"da522b8291-t1\",\"kind\":\"owner\",\"seq\":1,\"running\":true,\"requestId\":\"creq_9b8uh68qa6\"}],\"ownerEpisode\":{\"requestId\":\"creq_9b8uh68qa6\",\"seq\":1,\"closed\":false,\"turnId\":\"da522b8291-t1\"},\"active\":{\"id\":\"da522b8291-t1\",\"kind\":\"owner\",\"seq\":1,\"running\":true,\"requestId\":\"creq_9b8uh68qa6\"},\"latest\":{\"id\":\"da522b8291-t1\",\"kind\":\"owner\",\"seq\":1,\"running\":true,\"requestId\":\"creq_9b8uh68qa6\"},\"latestWork\":{\"id\":\"da522b8291-t1\",\"kind\":\"owner\",\"seq\":1,\"running\":true,\"requestId\":\"creq_9b8uh68qa6\"}}",
+      "updated_at": 1794493687521
+    }
+  ],
+  "after": [
+    {
+      "key": "route-outcome-observed:activity/thr_i6nwcpht3b",
+      "value": "{\"updatedAt\":1794493819613,\"status\":\"error\"}",
+      "updated_at": 1794493821026
+    },
+    {
+      "key": "route-outcome-observed:host/thr_i6nwcpht3b",
+      "value": "{\"seq\":11,\"requests\":{\"creq_9b8uh68qa6\":{\"kind\":\"owner\",\"seq\":1}},\"turns\":[{\"id\":\"da522b8291-t1\",\"kind\":\"owner\",\"seq\":1,\"running\":false,\"requestId\":\"creq_9b8uh68qa6\",\"endedAt\":1794493819608}],\"ownerEpisode\":{\"requestId\":\"creq_9b8uh68qa6\",\"seq\":1,\"closed\":true,\"turnId\":\"da522b8291-t1\"},\"latest\":{\"id\":\"da522b8291-t1\",\"kind\":\"owner\",\"seq\":1,\"running\":false,\"requestId\":\"creq_9b8uh68qa6\",\"endedAt\":1794493819608},\"latestWork\":{\"id\":\"da522b8291-t1\",\"kind\":\"owner\",\"seq\":1,\"running\":false,\"requestId\":\"creq_9b8uh68qa6\",\"endedAt\":1794493819608}}",
+      "updated_at": 1794493821007
+    }
+  ],
+  "source": {
+    "baselinePlugin": "8e0f81a12082c9e4c4be17b82adf07f6555c74af",
+    "baselineCore": "7c0c01b1bb67d80e7d552b50c97548f76d013ea2",
+    "harness": "82334a886a2fbadb379191561e770ed8e5fff208"
+  },
+  "restart": {
+    "phase": "after",
+    "threadId": "thr_i6nwcpht3b",
+    "turnId": "da522b8291-t1",
+    "interactionId": "pint_zfkvusr9yk",
+    "startedAt": 1794493817337,
+    "interruptedAt": 1794493819608,
+    "observedAt": 1794493819614
+  }
+}

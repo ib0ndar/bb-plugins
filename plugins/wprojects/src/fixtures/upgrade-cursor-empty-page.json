@@ -1,0 +1,22 @@
+{
+  "source": "thr_va5tz9d98e baseline 9c->9c; harness 2f61ca8; pinned core .88; baseline/{before,after,summary}.json",
+  "before": [
+    {
+      "key": "service-turn/v1/cursor/thr_zius7wdaqp",
+      "value": "{\"seq\":0}",
+      "updated_at": 1794308026517
+    }
+  ],
+  "after": [
+    {
+      "key": "service-turn/v1/cursor/thr_zius7wdaqp",
+      "value": "{\"seq\":0}",
+      "updated_at": 1794308029069
+    }
+  ],
+  "window": {
+    "start": 1794308028088,
+    "end": 1794308031056
+  },
+  "events": []
+}

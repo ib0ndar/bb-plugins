@@ -1,0 +1,17 @@
+.wp-inline-card{--wp-card-side-width:clamp(100px,32%,220px);font-size:14px}
+.wp-card-main{display:flex;align-items:start;gap:8px;min-width:0;padding:8px calc(20px + var(--wp-card-side-width)) 8px 12px;min-height:54px;box-sizing:border-box}
+.wp-card-glyph{display:flex;align-items:center;justify-content:center;flex:0 0 16px;height:20px}
+.wp-card-content{display:block;min-width:0;flex:1;line-height:20px}
+.wp-card-meta{display:block;height:18px;overflow:hidden;line-height:18px}
+.wp-card-side{position:absolute;top:8px;right:12px;width:var(--wp-card-side-width);min-width:0;text-align:right;pointer-events:none}
+.wp-card-side button,.wp-card-side a{pointer-events:auto}
+.wp-card-recovery{display:flex;align-items:center;justify-content:end;min-height:38px}
+.wp-card-state{display:block;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;line-height:20px;height:20px}
+.wp-card-feedback{display:flex;align-items:center;gap:4px;height:18px;line-height:18px;min-width:0;color:var(--muted-foreground)}
+.wp-card-message{flex:1;min-width:0;height:18px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.wp-card-feedback button{flex-shrink:0;text-decoration:underline;pointer-events:auto;font:inherit;line-height:inherit;padding:0;border:0;background:none}
+
+
+.wp-card-unread{display:flex;align-items:center;justify-content:center;flex:0 0 8px;height:20px}
+
+.wp-directive-card{width:100%;min-width:0}

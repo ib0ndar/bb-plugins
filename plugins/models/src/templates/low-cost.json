@@ -1,0 +1,57 @@
+[
+  {
+    "id": "code",
+    "name": "Code",
+    "recommendedUse": "Cheap coding: single-file fixes, tests, small features with a clear spec. Do not use for multi-file refactors or unclear designs.",
+    "providerId": "codex",
+    "model": "gpt-6-luna",
+    "effort": {
+      "min": "low",
+      "default": "low",
+      "max": "medium"
+    },
+    "permissionMode": "accept-edits",
+    "enabled": true,
+    "fallback": [
+      "general"
+    ],
+    "autoFallback": false,
+    "explicitOnly": false
+  },
+  {
+    "id": "general",
+    "name": "General",
+    "recommendedUse": "Cheap default for writing, notes, small reviews and mixed tasks. Do not use for architecture or large code changes.",
+    "providerId": "claude-code",
+    "model": "claude-haiku-5-5",
+    "effort": {
+      "min": "low",
+      "default": "low",
+      "max": "medium"
+    },
+    "permissionMode": "accept-edits",
+    "enabled": true,
+    "fallback": [
+      "quick"
+    ],
+    "autoFallback": false,
+    "explicitOnly": false
+  },
+  {
+    "id": "quick",
+    "name": "Quick",
+    "recommendedUse": "Cheapest: lookups, summaries, renames, routine chores. Do not use for anything that needs judgment.",
+    "providerId": "codex",
+    "model": "gpt-6-luna",
+    "effort": {
+      "min": "low",
+      "default": "low",
+      "max": "low"
+    },
+    "permissionMode": "accept-edits",
+    "enabled": true,
+    "fallback": [],
+    "autoFallback": false,
+    "explicitOnly": false
+  }
+]

@@ -1,0 +1,202 @@
+{
+  "'close-sweep-commit'": {
+    "class": "semantic",
+    "effect": "Committed project/child facts; unchanged/refused paths have no effect",
+    "publish": "brain.save / profiles writes / patchMetadata / counter commits / router / outcome commits / queue saves"
+  },
+  "'coordinator-label'": {
+    "class": "non-state",
+    "effect": "Native label only; notice settlement is displayed",
+    "publish": "label-reconcile finally, changed notice only"
+  },
+  "'direction-cutover'": {
+    "class": "semantic",
+    "effect": "Committed project/child facts; unchanged/refused paths have no effect",
+    "publish": "brain.save / profiles writes / patchMetadata / counter commits / router / outcome commits / queue saves"
+  },
+  "'direction-queue'": {
+    "class": "semantic",
+    "effect": "Queue saved transition",
+    "publish": "direction-queue save / router"
+  },
+  "'profile-promotion-audit'": {
+    "class": "non-state",
+    "effect": "Local audit append only",
+    "publish": "none"
+  },
+  "'profile-recovery'": {
+    "class": "semantic",
+    "effect": "Changed profile catalog/config",
+    "publish": "profiles changed / brain.save"
+  },
+  "'profile-seed'": {
+    "class": "semantic",
+    "effect": "Changed profile catalog/config",
+    "publish": "profiles changed / brain.save"
+  },
+  "'question-resolution'": {
+    "class": "semantic",
+    "effect": "Interaction resolution and outcome/route state",
+    "publish": "host interactions-changed / outcomes.settle / router"
+  },
+  "'queue-close'": {
+    "class": "semantic",
+    "effect": "Queue saved transition",
+    "publish": "direction-queue save / router"
+  },
+  "'routing-gc'": {
+    "class": "non-state",
+    "effect": "Obsolete routing storage cleanup",
+    "publish": "none"
+  },
+  "'thread-idle'": {
+    "class": "semantic",
+    "effect": "Turn routing, outcome recovery and metadata",
+    "publish": "host idle / patchMetadata / router / Outcomes"
+  },
+  "'thread-input'": {
+    "class": "semantic",
+    "effect": "Turn routing, outcome recovery and metadata",
+    "publish": "host idle / patchMetadata / router / Outcomes"
+  },
+  "<default>": {
+    "class": "semantic",
+    "effect": "Committed project/child facts; unchanged/refused paths have no effect",
+    "publish": "brain.save / profiles writes / patchMetadata / counter commits / router / outcome commits / queue saves"
+  },
+  "label": {
+    "class": "non-state",
+    "effect": "Forwarded caller label (classified at call site or TOOL_NAMES)",
+    "publish": "delegates to classified semantic writer"
+  },
+  "name": {
+    "class": "non-state",
+    "effect": "Forwarded caller label (classified at call site or TOOL_NAMES)",
+    "publish": "delegates to classified semantic writer"
+  },
+  "tool:wprojects_profiles": {
+    "class": "non-state",
+    "effect": "Read/observe only",
+    "publish": "none (display/archive observation suppresses stamps)"
+  },
+  "tool:wprojects_profile_fork": {
+    "class": "non-state",
+    "effect": "Forwarded to the Models plugin (models.v1); Models stores and audits the change",
+    "publish": "profiles changed after an ok answer"
+  },
+  "tool:wprojects_profile_revert": {
+    "class": "non-state",
+    "effect": "Forwarded to the Models plugin (models.v1); Models stores and audits the change",
+    "publish": "profiles changed after an ok answer"
+  },
+  "tool:wprojects_profile_promote": {
+    "class": "non-state",
+    "effect": "Promotion proposal/audit only; acceptance writes use profile-write family",
+    "publish": "none"
+  },
+  "tool:wprojects_apply_pack": {
+    "class": "non-state",
+    "effect": "Forwarded to the Models plugin (models.v1); Models stores and audits the change",
+    "publish": "profiles changed after an ok answer"
+  },
+  "tool:wprojects_queue": {
+    "class": "semantic",
+    "effect": "Queue saved transition",
+    "publish": "direction-queue save / router"
+  },
+  "tool:wprojects_sweep": {
+    "class": "non-state",
+    "effect": "Read/observe only",
+    "publish": "none (display/archive observation suppresses stamps)"
+  },
+  "tool:wprojects_spawn": {
+    "class": "semantic",
+    "effect": "Created child, reserved/refunded counters and metadata",
+    "publish": "host created / spawn-tool commits / patchMetadata"
+  },
+  "tool:wprojects_send": {
+    "class": "semantic",
+    "effect": "Reserved/refunded send count and queued host input",
+    "publish": "Protocol reserveSend/releaseSend / host queue"
+  },
+  "tool:wprojects_report": {
+    "class": "non-state",
+    "effect": "Read/observe only",
+    "publish": "none (display/archive observation suppresses stamps)"
+  },
+  "tool:wprojects_outcome": {
+    "class": "semantic",
+    "effect": "New outcome/receipt/decision (partial marker commit included)",
+    "publish": "Outcomes insert/settle/decide"
+  },
+  "tool:wprojects_decide": {
+    "class": "semantic",
+    "effect": "New outcome/receipt/decision (partial marker commit included)",
+    "publish": "Outcomes insert/settle/decide"
+  },
+  "tool:wprojects_resolve": {
+    "class": "semantic",
+    "effect": "Committed project/child facts plus a close's custody record (close-custody/v1/ KV, written after the last refusal point, right before the root mark); check:true, unchanged and refused paths have no effect",
+    "publish": "brain.save / profiles writes / patchMetadata / counter commits / router / outcome commits / queue saves"
+  },
+  "tool:wprojects_pause": {
+    "class": "semantic",
+    "effect": "Committed project/child facts; unchanged/refused paths have no effect",
+    "publish": "brain.save / profiles writes / patchMetadata / counter commits / router / outcome commits / queue saves"
+  },
+  "tool:wprojects_resume": {
+    "class": "semantic",
+    "effect": "Committed project/child facts; unchanged/refused paths have no effect",
+    "publish": "brain.save / profiles writes / patchMetadata / counter commits / router / outcome commits / queue saves"
+  },
+  "tool:wprojects_restart": {
+    "class": "semantic",
+    "effect": "Committed project/child facts; unchanged/refused paths have no effect",
+    "publish": "brain.save / profiles writes / patchMetadata / counter commits / router / outcome commits / queue saves"
+  },
+  "tool:wprojects_post": {
+    "class": "non-state",
+    "effect": "Read-only owner-post construction",
+    "publish": "none"
+  },
+  "tool:wprojects_wake": {
+    "class": "semantic",
+    "effect": "Committed project/child facts; unchanged/refused paths have no effect",
+    "publish": "brain.save / profiles writes / patchMetadata / counter commits / router / outcome commits / queue saves"
+  },
+  "tool:wprojects_remember": {
+    "class": "semantic",
+    "effect": "Committed project/child facts; unchanged/refused paths have no effect",
+    "publish": "brain.save / profiles writes / patchMetadata / counter commits / router / outcome commits / queue saves"
+  },
+  "'global-profile-write'": {
+    "class": "semantic",
+    "effect": "Changed profile catalog/config",
+    "publish": "profiles changed / brain.save"
+  },
+  "'mutation'": {
+    "class": "semantic",
+    "effect": "Default family: semantic writer determines actual changed/no-op/partial effect",
+    "publish": "point writers only; lock admission itself never publishes"
+  },
+  "'thread-mutation'": {
+    "class": "semantic",
+    "effect": "Default family: semantic writer determines actual changed/no-op/partial effect",
+    "publish": "point writers only; lock admission itself never publishes"
+  },
+  "'thread-write'": {
+    "class": "semantic",
+    "effect": "Default family: semantic writer determines actual changed/no-op/partial effect",
+    "publish": "point writers only; lock admission itself never publishes"
+  },
+  "'profile-write'": {
+    "class": "semantic",
+    "effect": "Default family: semantic writer determines actual changed/no-op/partial effect",
+    "publish": "point writers only; lock admission itself never publishes"
+  },
+  "'catalog-write'": {
+    "class": "semantic",
+    "effect": "Default family: semantic writer determines actual changed/no-op/partial effect",
+    "publish": "point writers only; lock admission itself never publishes"
+  }
+}

@@ -1,0 +1,54 @@
+{
+  "provenance": {
+    "trace": "thr_ivntm4sppr/live-8/scenario/chrome-trace.zip",
+    "traceSha256": "2a2b2c4c5cbe7ac274ba911ad78e25a147da3a8e0f8fa64de7bf170e32db4e5d",
+    "core": "abdd0918143be61799164505245236b0c9da4997"
+  },
+  "row": {
+    "id": "qsub_16bff592-56df-4b99-9037-c88827af1692",
+    "thread_id": "thr_5agjznkew8",
+    "client_submission_id": "16bff592-56df-4b99-9037-c88827af1692",
+    "revision": 5,
+    "state": "transferred",
+    "sealed_at": 1794771595336,
+    "original_envelope": null,
+    "original_fingerprint": "6b866a799cf3b8ca1816f35e3c417c82349875a3c8451a2aedbefed0db64419c",
+    "admission_receipt": "{\"ok\":true,\"delivery\":\"accepted\",\"admissionVersion\":1,\"admission\":{\"id\":\"qsub_16bff592-56df-4b99-9037-c88827af1692\",\"clientSubmissionId\":\"16bff592-56df-4b99-9037-c88827af1692\",\"revision\":2,\"state\":\"pending\"}}",
+    "native_handoff": "{\"kind\":\"startup\",\"id\":\"creq_83ed65hj5r\"}",
+    "native_receipt": "{\"ok\":true,\"delivery\":\"sent\",\"submissionIds\":[\"16bff592-56df-4b99-9037-c88827af1692\"],\"requested\":{\"requestId\":\"creq_83ed65hj5r\",\"sequence\":1}}"
+  },
+  "event": {
+    "thread_id": "thr_5agjznkew8",
+    "type": "client/turn/requested",
+    "data": "{\"direction\":\"outbound\",\"source\":\"spawn\",\"initiator\":\"user\",\"request\":{\"method\":\"thread/start\",\"params\":{}},\"requestId\":\"creq_83ed65hj5r\",\"clientSubmissions\":[{\"id\":\"16bff592-56df-4b99-9037-c88827af1692\",\"inputGroupIndex\":0}],\"dispatchProvenance\":{\"origin\":null,\"originPluginId\":null,\"requestedBy\":null},\"senderThreadId\":null,\"input\":[{\"type\":\"text\",\"text\":\"@Pending proof barrier  pending-proof-A1-369f320d-4459-4d3b-9c72-eadad6ff4175\",\"mentions\":[{\"start\":0,\"end\":22,\"resource\":{\"kind\":\"plugin\",\"pluginId\":\"pending-proof\",\"icon\":null,\"itemId\":\"barrier:prepare\",\"label\":\"Pending proof barrier\"}}]}],\"target\":{\"kind\":\"thread-start\"},\"execution\":{\"model\":\"proof\",\"permissionMode\":\"full\",\"reasoningLevel\":\"low\",\"serviceTier\":\"default\",\"source\":\"client/turn/requested\"}}",
+    "sequence": 1
+  },
+  "request": {
+    "clientSubmissionId": "16bff592-56df-4b99-9037-c88827af1692",
+    "input": [
+      {
+        "type": "text",
+        "text": "@Pending proof barrier  pending-proof-A1-369f320d-4459-4d3b-9c72-eadad6ff4175",
+        "mentions": [
+          {
+            "start": 0,
+            "end": 22,
+            "resource": {
+              "kind": "plugin",
+              "pluginId": "pending-proof",
+              "icon": null,
+              "itemId": "barrier:prepare",
+              "label": "Pending proof barrier"
+            }
+          }
+        ]
+      }
+    ],
+    "model": "proof",
+    "reasoningLevel": "low",
+    "permissionMode": "full",
+    "executionInputSources": {},
+    "mode": "queue-if-active",
+    "admissionVersion": 1
+  }
+}

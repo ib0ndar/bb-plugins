@@ -1,0 +1,65 @@
+{
+  "name": "bb-plugin-models",
+  "version": "0.1.0",
+  "keywords": [
+    "bb-plugin",
+    "models",
+    "model-routing",
+    "providers",
+    "catalog"
+  ],
+  "type": "module",
+  "private": true,
+  "license": "MIT",
+  "description": "Provider discovery, model cards and packs for every bb thread.",
+  "engines": {
+    "bb": ">=0.50",
+    "bbPluginSdk": ">=0.6.157"
+  },
+  "bb": {
+    "name": "Models",
+    "description": "Pick the model, effort and provider for each thread from one catalog of model cards and routing packs.",
+    "branding": {
+      "icon": "./assets/icon.svg"
+    },
+    "server": "./server.ts",
+    "skills": [
+      "skills"
+    ],
+    "app": "./app.tsx"
+  },
+  "bbMarketplace": {
+    "category": "agents-and-providers"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "build": "bb plugin build",
+    "check:sdk": "node scripts/check-sdk.mjs",
+    "format:check": "prettier --check \"*.{ts,tsx,md,json}\" \"src/**/*.ts\" \"ui/**/*.{ts,tsx,css}\" \"test/*.{ts,tsx}\" \"scripts/**/*.mjs\" \"skills/**/*.md\"",
+    "format": "prettier --write \"*.{ts,tsx,md,json}\" \"src/**/*.ts\" \"ui/**/*.{ts,tsx,css}\" \"test/*.{ts,tsx}\" \"scripts/**/*.mjs\" \"skills/**/*.md\""
+  },
+  "dependencies": {
+    "zod": "^4.6.5"
+  },
+  "devDependencies": {
+    "@get-bb/plugin-sdk": "0.6.157",
+    "@testing-library/react": "^16.3.3",
+    "@types/better-sqlite3": "^7.6.12",
+    "@types/node": "^22.0.0",
+    "@types/react": "^19.0.0",
+    "@types/react-dom": "^19.0.0",
+    "better-sqlite3": "^12.0.0",
+    "cron-parser": "^5.10.7",
+    "hono": "^4.13.23",
+    "jsdom": "^26.1.0",
+    "prettier": "3.9.10",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "typescript": "^5.7.0",
+    "vitest": "^3.2.7"
+  },
+  "allowScripts": {
+    "better-sqlite3": true
+  }
+}

@@ -1,0 +1,14 @@
+# Tooling, fixtures and entry points
+
+
+## Module map
+
+| Path | Responsibility |
+|---|---|
+| `src/bb-adapter-*.ts` | The only SDK argument builders and experimental API imports; `createServerAdapter` composes `createThreadReads`, `createStatePublisher`, `createThreadOps`, `createLifecycleOps` and `registerRpcHandlers`, each under the 150-line method limit |
+| `e2e/upgrade-kv.ts`, `upgrade-observations.ts` | Read-only KV and thread-metadata snapshots before installation, after installation and after cold reload. Unrelated KV rows remain immutable; prefix-specific observation rules validate event cursor and outcome journal progress. Activity `active` → `idle` requires the exact-id paired host journal to prove all prior running turns settled, no new running/active turn, each prior running turn ending at or after old activity, and every turn ending by new activity (no time tolerance). Metadata preserves existing fields, including preexisting close keys, while allowing additive closeReason/closedAt/reopenedAt. Queue keys before first use fail acceptance. Release backup remains owned by release-data-backup. |
+| `vitest.config.ts`, `src/test-setup.ts` | Test timing floor: 30 s test/hook timeout and a 10 s Testing Library `waitFor` ceiling, so parallel workers on a busy host do not flake; budgets are ceilings (passing waits return at once), so no per-test overrides. `bb-adapter-app.test.tsx` resets the module-singleton marks store after each test |
+| `e2e/run.ts`, `e2e/command.ts`, `e2e/safety.ts` | Lab-only checks with full command/stream failure diagnostics; the tested assertion-event projection retains original native turn starts/completions, service requests and completed tool calls while the reader pages by sequence in batches of 100; profile fixtures edit and reverse-read the active project layer, restore it and its backup, and preserve fallback/explicit-only assertions; preset flag checks retain unavailable rows without requiring their models; project/endpoint/enable-restoration and fixed-service restart guards tested without running the runner |
+| `e2e/released-status-live.ts`, `e2e/status-upgrade.ts` | Released-change acceptance: a real provider turn ends internal `ready` (visible Idle, next actor coordinator) and never resolves itself; the explicit owner resolve/reopen path stays available, and the declaration tool is gone; opt-in aged upgrade (`WPROJECTS_STATUS_ACCEPTANCE=1` with `accept.sh --upgrade-from`) seeds the legacy routing KV families on the previous release and asserts the one-time cleanup removed them, ran once across a restart, and left every aged row derived `ready`. These harnesses verify lifecycle custody before lab mutations; observations do not imply owner acceptance. |
+| `e2e/upgrade-receipt.ts` | Fail-closed receipts for all three implemented upgrade phases and narrowly evidenced cold-reload notes |
+

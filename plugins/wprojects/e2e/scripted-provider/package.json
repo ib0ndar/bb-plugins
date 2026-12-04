@@ -1,0 +1,9 @@
+{
+  "name": "bb-plugin-wprojects-e2e-scripted",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "keywords": ["bb-plugin"],
+  "engines": {"bb": ">=0.48", "bbPluginSdk": ">=0.6.104"},
+  "bb": {"name": "WProjects scripted lab", "description": "Lab-only native question acceptance fixture", "branding":{"icon":"TestTube"}, "server": "./server.ts", "host": "./host.ts"}
+}

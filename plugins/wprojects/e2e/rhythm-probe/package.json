@@ -1,0 +1,9 @@
+{
+  "name": "bb-plugin-rhythm-probe",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "keywords": ["bb-plugin"],
+  "engines": {"bb": ">=0.48", "bbPluginSdk": ">=0.6.104"},
+  "bb": {"name": "Rhythm lab probe", "description": "Lab-only probe for coordinator-rhythm task 1.2", "branding":{"icon":"TestTube"}, "server": "./server.ts", "host": "./host.ts"}
+}

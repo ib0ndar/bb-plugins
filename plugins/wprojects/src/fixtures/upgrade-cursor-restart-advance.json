@@ -1,0 +1,73 @@
+{
+ "source": "control c2e74551->c2e74551, harness 78709965, after phase (provider restart + cold reload), 2026-11-18",
+ "before": {
+  "key": "service-turn/v1/cursor/thr_i9e3g7jbag",
+  "value": "{\"seq\":1,\"requestId\":\"creq_5uaitfxa3b\"}",
+  "updated_at": 1795028565612
+ },
+ "after": {
+  "key": "service-turn/v1/cursor/thr_i9e3g7jbag",
+  "value": "{\"seq\":11,\"requestId\":\"creq_5uaitfxa3b\"}",
+  "updated_at": 1795028727253
+ },
+ "window": {
+  "start": 1795028717652,
+  "end": 1795028812712
+ },
+ "events": [
+  {
+   "threadId": "thr_i9e3g7jbag",
+   "seq": 1,
+   "type": "client/turn/requested",
+   "createdAt": 1795028276539,
+   "requestId": "creq_5uaitfxa3b"
+  },
+  {
+   "threadId": "thr_i9e3g7jbag",
+   "seq": 9,
+   "type": "turn/completed",
+   "createdAt": 1795028721108
+  },
+  {
+   "threadId": "thr_i9e3g7jbag",
+   "seq": 11,
+   "type": "system/thread/interrupted",
+   "createdAt": 1795028721108
+  },
+  {
+   "threadId": "thr_i9e3g7jbag",
+   "seq": 12,
+   "type": "client/turn/requested",
+   "createdAt": 1795028789693,
+   "requestId": "creq_v79mxy47p7"
+  },
+  {
+   "threadId": "thr_i9e3g7jbag",
+   "seq": 19,
+   "type": "turn/completed",
+   "createdAt": 1795028790157
+  },
+  {
+   "threadId": "thr_i9e3g7jbag",
+   "seq": 20,
+   "type": "client/turn/requested",
+   "createdAt": 1795028790544,
+   "requestId": "creq_xpuj5hnp82"
+  },
+  {
+   "threadId": "thr_i9e3g7jbag",
+   "seq": 25,
+   "type": "turn/completed",
+   "createdAt": 1795028790558
+  }
+ ],
+ "restart": {
+  "phase": "after",
+  "threadId": "thr_i9e3g7jbag",
+  "turnId": "daf9cd12cc-t1",
+  "interactionId": "pint_dxei65zw4x",
+  "startedAt": 1795028717652,
+  "interruptedAt": 1795028721108,
+  "observedAt": 1795028812712
+ }
+}

@@ -1,0 +1,27 @@
+{
+  "source": "accept-ae496b12-upgrade.log; pinned fork .68; synthetic waiting child, 2026-11-08",
+  "before": [
+    {
+      "key": "route-outcome-observed:activity/thr_xza5ewpawd",
+      "value": "{\"updatedAt\":1794150936994,\"status\":\"active\"}",
+      "updated_at": 1794150937135
+    },
+    {
+      "key": "route-outcome-observed:host/thr_xza5ewpawd",
+      "value": "{\"seq\":35,\"requests\":{\"creq_n9ebppc88b\":{\"kind\":\"owner\",\"seq\":1},\"creq_bbbuu89nz4\":{\"kind\":\"reminder\",\"seq\":29,\"logicalTurn\":\"da33d88635-t1\"},\"creq_8cc6ii2wix\":{\"kind\":\"owner\",\"seq\":34}},\"turns\":[{\"id\":\"da33d88635-t1\",\"kind\":\"owner\",\"seq\":1,\"running\":false,\"requestId\":\"creq_n9ebppc88b\",\"endedAt\":1794150925259},{\"id\":\"da33d88635-t2\",\"kind\":\"owner\",\"seq\":34,\"running\":true,\"logicalTurn\":\"da33d88635-t1\",\"requestId\":\"creq_8cc6ii2wix\"}],\"ownerEpisode\":{\"requestId\":\"creq_8cc6ii2wix\",\"seq\":34,\"closed\":false,\"turnId\":\"da33d88635-t2\"},\"latest\":{\"id\":\"da33d88635-t2\",\"kind\":\"owner\",\"seq\":34,\"running\":true,\"logicalTurn\":\"da33d88635-t1\",\"requestId\":\"creq_8cc6ii2wix\"},\"latestWork\":{\"id\":\"da33d88635-t2\",\"kind\":\"owner\",\"seq\":34,\"running\":true,\"logicalTurn\":\"da33d88635-t1\",\"requestId\":\"creq_8cc6ii2wix\"},\"active\":{\"id\":\"da33d88635-t2\",\"kind\":\"owner\",\"seq\":34,\"running\":true,\"logicalTurn\":\"da33d88635-t1\",\"requestId\":\"creq_8cc6ii2wix\"}}",
+      "updated_at": 1794150927094
+    }
+  ],
+  "after": [
+    {
+      "key": "route-outcome-observed:activity/thr_xza5ewpawd",
+      "value": "{\"updatedAt\":1794151242434,\"status\":\"idle\"}",
+      "updated_at": 1794151242798
+    },
+    {
+      "key": "route-outcome-observed:host/thr_xza5ewpawd",
+      "value": "{\"seq\":95,\"requests\":{\"creq_n9ebppc88b\":{\"kind\":\"owner\",\"seq\":1},\"creq_bbbuu89nz4\":{\"kind\":\"reminder\",\"seq\":29,\"logicalTurn\":\"da33d88635-t1\"},\"creq_8cc6ii2wix\":{\"kind\":\"owner\",\"seq\":34},\"creq_jg6ub4uvyi\":{\"kind\":\"internal\",\"seq\":57}},\"turns\":[{\"id\":\"da33d88635-t1\",\"kind\":\"owner\",\"seq\":1,\"running\":false,\"requestId\":\"creq_n9ebppc88b\",\"endedAt\":1794150925259},{\"id\":\"da33d88635-t2\",\"kind\":\"owner\",\"seq\":34,\"running\":false,\"logicalTurn\":\"da33d88635-t1\",\"requestId\":\"creq_8cc6ii2wix\",\"endedAt\":1794151164320},{\"id\":\"daa6d2fdf3-t1\",\"kind\":\"internal\",\"seq\":57,\"running\":false,\"requestId\":\"creq_jg6ub4uvyi\",\"endedAt\":1794151242430}],\"ownerEpisode\":{\"requestId\":\"creq_8cc6ii2wix\",\"seq\":34,\"closed\":true,\"turnId\":\"da33d88635-t2\"},\"latest\":{\"id\":\"daa6d2fdf3-t1\",\"kind\":\"internal\",\"seq\":57,\"running\":false,\"requestId\":\"creq_jg6ub4uvyi\",\"endedAt\":1794151242430},\"latestWork\":{\"id\":\"da33d88635-t2\",\"kind\":\"owner\",\"seq\":34,\"running\":false,\"logicalTurn\":\"da33d88635-t1\",\"requestId\":\"creq_8cc6ii2wix\",\"endedAt\":1794151164320}}",
+      "updated_at": 1794151242476
+    }
+  ]
+}

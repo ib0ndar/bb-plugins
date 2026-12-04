@@ -1,0 +1,110 @@
+/* Source: approved UI modernization rules §1. Generated bundles embed fonts
+   because bb injects theme CSS as text (relative font URLs cannot resolve). */
+:root, .light, .dark {
+  --font-sans: "Inter Variable", Inter, sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, monospace;
+  --text-2xs: 0.625rem;
+  --text-2xs--line-height: 0.875rem;
+  --text-xs: 0.75rem;
+  --text-xs--line-height: 1rem;
+  --text-sm: 0.8125rem;
+  --text-sm--line-height: 1.125rem;
+  --text-base: 0.9375rem;
+  --text-base--line-height: 1.375rem;
+  --text-lg: 1.125rem;
+  --text-lg--line-height: 1.5rem;
+  --text-xl: var(--text-lg);
+  --text-2xl: var(--text-lg);
+  /* Core inlines radius calculations: preserve its 4/6/8/12 ladder. */
+  --radius: 0.5rem;
+  --card-foreground: var(--foreground);
+  --popover-foreground: var(--foreground);
+  --secondary: var(--surface-raised);
+  --secondary-foreground: var(--foreground);
+  --muted: var(--surface-raised);
+  --accent: var(--state-hover);
+  --accent-foreground: var(--foreground);
+  --sidebar-foreground: var(--foreground);
+  --sidebar-accent: var(--state-hover);
+  --sidebar-accent-foreground: var(--foreground);
+  --sidebar-border: var(--border);
+  --sidebar-ring: var(--ring);
+  --warning: var(--attention);
+  --warning-text: var(--attention);
+  --surface-recessed-solid: var(--surface-recessed);
+  --surface-recessed-soft-solid: var(--surface-recessed);
+  --surface-raised-solid: var(--surface-raised);
+  --border-seam-vertical: var(--border-seam);
+  --surface-attention: color-mix(in srgb, var(--attention) 10%, var(--background));
+}
+:root, .light {
+  --canvas: #f0f0f0;
+  --background: #fafafa;
+  --sidebar: #fafafa;
+  --ink: #121212;
+  --foreground: #121212;
+  --card: #ffffff;
+  --popover: #ffffff;
+  --surface-raised: #ffffff;
+  --surface-recessed: #f7f7f7;
+  --muted-foreground: #5c5c5c;
+  --subtle-foreground: #696969;
+  --border: #d9d9d9;
+  --border-hairline: #d9d9d9;
+  --border-seam: #c4c4c4;
+  --border-strong: #8a8a8a;
+  --input: #808080;
+  --state-hover: #0000000a;
+  --state-active: #00000012;
+  --surface-selected: #00000018;
+  --primary: #121212;
+  --primary-foreground: #ffffff;
+  --ring: #121212;
+  --attention: #8a6100;
+  --attention-foreground: #ffffff;
+  --status-working: #1a5fc8;
+}
+.dark {
+  --canvas: #0a0a0a;
+  --background: #151515;
+  --chrome: #0a0a0a;
+  --panel: #0f0f0f;
+  --sidebar: #0f0f0f;
+  --ink: #f5f5f5;
+  --foreground: #f5f5f5;
+  --card: #1b1b1b;
+  --popover: #1b1b1b;
+  --surface-raised: #222222;
+  --surface-recessed: #0b0b0b;
+  --muted-foreground: #9a9a9a;
+  --subtle-foreground: #8c8c8c;
+  --border: #303030;
+  --border-hairline: #303030;
+  --border-seam: #404040;
+  --border-strong: #737373;
+  --input: #737373;
+  --state-hover: #ffffff0a;
+  --state-active: #ffffff14;
+  --surface-selected: #ffffff1c;
+  --primary: #ffffff;
+  --primary-foreground: #121212;
+  --ring: #f5f5f5;
+  --attention: #f2c94c;
+  --attention-foreground: #121212;
+  --status-working: #6ab0ff;
+}
+::selection {
+  background: color-mix(in srgb, var(--ink) 20%, transparent);
+}
+@media (max-width: 767px) and (pointer: coarse) {
+  :root, .light, .dark {
+    --text-2xs: 0.6875rem;
+    --text-2xs--line-height: 0.9375rem;
+    --text-xs: 0.875rem;
+    --text-xs--line-height: 1.25rem;
+    --text-sm: 0.9375rem;
+    --text-sm--line-height: 1.375rem;
+    --text-base: 1rem;
+    --text-base--line-height: 1.5rem;
+  }
+}

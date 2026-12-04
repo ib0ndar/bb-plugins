@@ -1,0 +1,57 @@
+[
+  {
+    "id": "architect",
+    "name": "Architect",
+    "recommendedUse": "High-price model: architecture, system design, hard bugs others failed on. Only when the owner asks. Do not use for routine coding.",
+    "providerId": "claude-code",
+    "model": "claude-opus-5-5",
+    "effort": {
+      "min": "high",
+      "default": "high",
+      "max": "high"
+    },
+    "permissionMode": "accept-edits",
+    "enabled": true,
+    "fallback": [
+      "main"
+    ],
+    "autoFallback": false,
+    "explicitOnly": true
+  },
+  {
+    "id": "main",
+    "name": "Main",
+    "recommendedUse": "Default for coding of any size, design, writing and reviews. Raise effort for large changes.",
+    "providerId": "claude-code",
+    "model": "claude-sonnet-5-5",
+    "effort": {
+      "min": "low",
+      "default": "medium",
+      "max": "high"
+    },
+    "permissionMode": "accept-edits",
+    "enabled": true,
+    "fallback": [
+      "quick"
+    ],
+    "autoFallback": false,
+    "explicitOnly": false
+  },
+  {
+    "id": "quick",
+    "name": "Quick",
+    "recommendedUse": "Cheap: lookups, summaries, renames, routine chores. Do not use for anything that needs judgment.",
+    "providerId": "claude-code",
+    "model": "claude-haiku-5-5",
+    "effort": {
+      "min": "low",
+      "default": "low",
+      "max": "low"
+    },
+    "permissionMode": "accept-edits",
+    "enabled": true,
+    "fallback": [],
+    "autoFallback": false,
+    "explicitOnly": false
+  }
+]
