@@ -4,6 +4,14 @@
   "name": "bb-plugins",
   "plugins": [
     { "name": "models", "source": "./plugins/models" },
-    { "name": "wprojects", "source": "./plugins/wprojects" }
+    { "name": "wprojects", "source": "./plugins/wprojects" },
+    { "name": "model-filter", "source": "./plugins/model-filter" },
+    { "name": "chat-width", "source": "./plugins/chat-width" },
+    { "name": "thread-titles", "source": "./plugins/thread-titles" },
+    { "name": "office-viewer", "source": "./plugins/office-viewer" },
+    { "name": "usage-panel", "source": "./plugins/usage-panel" },
+    { "name": "sub2api-usage", "source": "./plugins/sub2api-usage" },
+    { "name": "account-pool-prewarm", "source": "./plugins/account-pool-prewarm" },
+    { "name": "account-workers", "source": "./plugins/account-workers" }
   ]
 }
