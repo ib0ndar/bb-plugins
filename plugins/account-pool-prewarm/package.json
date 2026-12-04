@@ -1,0 +1,71 @@
+{
+  "name": "bb-plugin-account-pool-prewarm",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Routes Claude and Codex API traffic across provider account pools.",
+  "engines": {
+    "bb": ">=0.0",
+    "bbPluginSdk": ">=0.6.86"
+  },
+  "bb": {
+    "name": "Account Pooler Prewarm",
+    "description": "Routes Claude and Codex API traffic across provider account pools.",
+    "branding": {
+      "icon": "Layers"
+    },
+    "server": "./src/server.ts",
+    "app": "./app.tsx"
+  },
+  "scripts": {
+    "typecheck": "tsrs --noEmit",
+    "build": "bb plugin build .",
+    "lint": "oxlint --ignore-pattern node_modules --ignore-pattern dist .",
+    "test": "vitest run --config vitest.config.ts"
+  },
+  "dependencies": {
+    "@dnd-kit/core": "^6.3.1",
+    "@dnd-kit/sortable": "^10.0.0",
+    "@dnd-kit/utilities": "^3.2.2",
+    "@radix-ui/react-collapsible": "^1.1.16",
+    "@radix-ui/react-scroll-area": "^1.2.14",
+    "@radix-ui/react-slot": "^1.3.0",
+    "class-variance-authority": "^0.7.1",
+    "clsx": "^2.1.1",
+    "tailwind-merge": "^3.4.0",
+    "undici": "^7.28.0",
+    "zod": "^4.3.6"
+  },
+  "devDependencies": {
+    "@get-bb/plugin-sdk": "0.6.216",
+    "@radix-ui/react-dialog": "^1.1.19",
+    "@radix-ui/react-dropdown-menu": "^2.1.20",
+    "@radix-ui/react-tooltip": "^1.2.12",
+    "@testing-library/dom": "^10.4.1",
+    "@testing-library/react": "^16.3.2",
+    "@types/better-sqlite3": "^7.6.12",
+    "@types/node": "^22.0.0",
+    "@types/react": "^19.0.0",
+    "@types/react-dom": "^19.0.0",
+    "better-sqlite3": "12.10.0",
+    "cron-parser": "^5.5.0",
+    "hono": "4.11.9",
+    "jsdom": "^29.0.1",
+    "oxlint": "1.95.0",
+    "react": "^19.0.0",
+    "react-dom": "^19.0.0",
+    "tsrs": "0.18.0-ts7.1.0-dev.20260929",
+    "tsx": "^4.23.1",
+    "typescript": "npm:@typescript/typescript6@^6.0.2",
+    "vitest": "^4.1.1"
+  },
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/werserk/bb-plugins.git",
+    "directory": "plugins/account-pool-prewarm"
+  },
+  "allowScripts": {
+    "better-sqlite3@12.10.0": true
+  }
+}
