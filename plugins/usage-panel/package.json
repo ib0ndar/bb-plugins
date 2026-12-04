@@ -1,0 +1,60 @@
+{
+  "name": "bb-plugin-usage-panel",
+  "version": "0.1.1",
+  "private": true,
+  "type": "module",
+  "description": "Provider usage rings for the bb sidebar footer, as a standalone plugin.",
+  "engines": {
+    "bb": ">=0.48",
+    "bbPluginSdk": ">=0.6.157"
+  },
+  "bb": {
+    "name": "Usage panel",
+    "description": "Usage rings for every provider account: a sidebar footer card and a settings page, fed by usage-source plugins.",
+    "branding": {
+      "icon": "ChartColumn"
+    },
+    "server": "./server.ts",
+    "app": "./app.tsx"
+  },
+  "keywords": [
+    "bb-plugin"
+  ],
+  "dependencies": {
+    "@radix-ui/react-slot": "^1.3.0",
+    "class-variance-authority": "^0.7.1",
+    "clsx": "^2.1.1",
+    "tailwind-merge": "^3.4.0",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@get-bb/plugin-sdk": "0.6.157",
+    "@testing-library/dom": "^10.4.2",
+    "@testing-library/react": "^16.3.3",
+    "@types/better-sqlite3": "^7.6.13",
+    "@types/node": "^22.0.0",
+    "@types/react": "^19.0.0",
+    "@types/react-dom": "^19.0.0",
+    "bb-app": "^0.50.1",
+    "better-sqlite3": "^12.11.1",
+    "cron-parser": "^5.10.7",
+    "hono": "^4.13.23",
+    "jsdom": "^26.1.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "typescript": "^5.7.0",
+    "vitest": "^4.1.12"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "build": "bb plugin build",
+    "check:sdk": "bb plugin types --check ."
+  },
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/werserk/bb-plugins.git",
+    "directory": "plugins/usage-panel"
+  }
+}
