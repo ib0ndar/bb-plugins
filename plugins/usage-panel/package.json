@@ -1,6 +1,6 @@
 {
   "name": "bb-plugin-usage-panel",
-  "version": "0.1.1",
+  "version": "0.2.1",
   "private": true,
   "type": "module",
   "description": "Provider usage rings for the bb sidebar footer, as a standalone plugin.",

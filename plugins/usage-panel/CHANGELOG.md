@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.2.1
+
+- Source resource lists are cached for a minute, so discovery no longer
+  queues ahead of the card.
+
+## 0.2.0
+
+- The card opens fast: hot readings first; machine resources that stop
+  answering go on a 15-minute cooldown.
+
 ## 0.1.0
 
 First standalone release, extracted from bb's builtin `provider-usage`

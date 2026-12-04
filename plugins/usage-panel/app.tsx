@@ -2,6 +2,7 @@ import {
   useEffect,
   useId,
   useMemo,
+  useRef,
   useState,
   useSyncExternalStore,
 } from "react";
@@ -296,6 +297,36 @@ export function ProviderUsageStatusContent({
       window.removeEventListener("focus", refresh);
     };
   }, [pluginId, providerKey, refreshEnabled]);
+
+  // A normal open returns before every machine resource has answered. Pull the
+  // rest in a few short follow-ups so the tiles fill without a 14-second wait.
+  const missingReadings = (data?.machines ?? []).reduce(
+    (count, machine) =>
+      count +
+      machine.providers.filter((provider) => (provider.usage ?? null) === null)
+        .length,
+    0,
+  );
+  const followUps = useRef(0);
+  useEffect(() => {
+    if (missingReadings === 0) {
+      followUps.current = 0;
+      return;
+    }
+    if (!refreshEnabled || providerKey === "" || followUps.current >= 10) return;
+    const timer = window.setTimeout(() => {
+      if (document.visibilityState === "hidden") return;
+      followUps.current += 1;
+      void refreshUsage({
+        pluginId,
+        force: false,
+        machineIds: null,
+        providerIds: providerKey.split("\n"),
+        maxAgeMs: CARD_MAX_AGE_MS,
+      });
+    }, 2_000);
+    return () => window.clearTimeout(timer);
+  }, [missingReadings, pluginId, providerKey, refreshEnabled]);
 
   const reload = () => {
     void refreshUsage({
