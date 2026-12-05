@@ -16,7 +16,7 @@ export function boardEntries<T extends BoardThread>(coordinatorId:string,threads
  return taskActivity(coordinatorId,threads,marks).map(({thread,members,live,running:executing,waiting})=>{
   // Board-only: admission keeps taskActivity's running/occupied contract.
   const running=executing||live.some(backgroundWorking);
-  const steps=rowSteps(members,plans.plans,marks,helperProgress);
+  const steps=rowSteps(members,plans.plans,marks,helperProgress,thread.id);
   const progressKnown=members.every(m=>plans.plans[m.id]?.threadId===m.id&&!plans.errors[m.id]);
   const asking=members.find(m=>(m.id===thread.id||!closed(m))&&(own(m.id)==='needs_input'||steps.some(s=>s.threadId===m.id&&s.status==='needs_input')));
   const failed=!closed(thread)&&(own(thread.id)==='failed'||thread.status==='error'||steps.some(s=>!s.helper&&s.status==='failed'))?thread:undefined;

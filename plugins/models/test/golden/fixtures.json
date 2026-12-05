@@ -52,7 +52,7 @@
    "permissionMode": "full"
   },
   {
-   "providerId": "acp-kira",
+   "providerId": "acp-assistant",
    "model": "custom:mwapi:claude-sonnet-5-5",
    "effort": "medium",
    "permissionMode": "full"
@@ -150,9 +150,9 @@
     "family": "claude-code"
    },
    {
-    "id": "acp-kira",
+    "id": "acp-assistant",
     "available": true,
-    "displayName": "Kira",
+    "displayName": "Assistant",
     "capabilities": {
      "modelCatalogScope": "host",
      "permissionModes": [
@@ -368,7 +368,7 @@
     "selectedOnlyModels": [],
     "providers": []
    },
-   "acp-kira": {
+   "acp-assistant": {
     "modelLoadError": null,
     "permissionCeiling": "full",
     "models": [
@@ -675,7 +675,7 @@
        "id": "sonnet",
        "name": "Sonnet",
        "recommendedUse": "Synthetic card sonnet.",
-       "providerId": "acp-kira",
+       "providerId": "acp-assistant",
        "model": "custom:bb-pool:claude-sonnet-5-5",
        "effort": {
         "min": "low",
@@ -690,7 +690,7 @@
        "id": "sonnet-mwapi",
        "name": "Sonnet Mwapi",
        "recommendedUse": "Synthetic card sonnet-mwapi.",
-       "providerId": "acp-kira",
+       "providerId": "acp-assistant",
        "model": "custom:mwapi:claude-sonnet-5-5",
        "effort": {
         "min": "low",
@@ -976,7 +976,7 @@
         "id": "sonnet",
         "name": "Sonnet",
         "recommendedUse": "Synthetic card sonnet.",
-        "providerId": "acp-kira",
+        "providerId": "acp-assistant",
         "model": "custom:bb-pool:claude-sonnet-5-5",
         "effort": {
          "min": "low",
@@ -1405,7 +1405,7 @@
        "id": "sonnet",
        "name": "Sonnet",
        "recommendedUse": "Synthetic card sonnet.",
-       "providerId": "acp-kira",
+       "providerId": "acp-assistant",
        "model": "custom:bb-pool:claude-sonnet-5-5",
        "effort": {
         "min": "low",
@@ -1420,7 +1420,7 @@
        "id": "sonnet-mwapi",
        "name": "Sonnet Mwapi",
        "recommendedUse": "Synthetic card sonnet-mwapi.",
-       "providerId": "acp-kira",
+       "providerId": "acp-assistant",
        "model": "custom:mwapi:claude-sonnet-5-5",
        "effort": {
         "min": "low",
@@ -1775,7 +1775,7 @@
        "id": "sonnet",
        "name": "Sonnet",
        "recommendedUse": "Synthetic card sonnet.",
-       "providerId": "acp-kira",
+       "providerId": "acp-assistant",
        "model": "custom:bb-pool:claude-sonnet-5-5",
        "effort": {
         "min": "low",
@@ -1790,7 +1790,7 @@
        "id": "sonnet-mwapi",
        "name": "Sonnet Mwapi",
        "recommendedUse": "Synthetic card sonnet-mwapi.",
-       "providerId": "acp-kira",
+       "providerId": "acp-assistant",
        "model": "custom:mwapi:claude-sonnet-5-5",
        "effort": {
         "min": "low",

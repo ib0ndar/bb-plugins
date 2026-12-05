@@ -93,7 +93,9 @@ export const rpcContract = defineRpcContract({
   restart: { input: z.object({ threadId: z.string() }).strict(), output: z.object({ ok: z.literal(true) }) },
 });
 
-type PluginSend = {threadId:string;input:Parameters<BbPluginApi["sdk"]["threads"]["send"]>[0]["input"];reason:string;senderThreadId?:string;sendAt?:number;deliveryId?:string};
+type PluginSend = {threadId:string;input:Parameters<BbPluginApi["sdk"]["threads"]["send"]>[0]["input"];reason:string;senderThreadId?:string;sendAt?:number;deliveryId?:string;
+/** A continuation is meant to be seen by the owner, not only by the agent: the transcript keeps its text. */
+visible?:boolean};
 /** A send to the thread itself is user-authored on stock bb (sender == target is dropped), so it goes as agent-only
  * input: the agent reads it, the transcript does not show it. A send to another thread is an agent message. */
 const selfSend=(args:{threadId:string;senderThreadId?:string})=>!args.senderThreadId||args.senderThreadId===args.threadId;
@@ -159,6 +161,16 @@ const indexedRow=(t:HostThread):IndexedRow=>{const facts=threadFacts(t);return {
 async function hostRow(bb:BbPluginApi,id:string):Promise<IndexedRow|null>{
   try{return indexedRow(await bb.sdk.threads.get({threadId:id}));}catch(error){if(notFound(error))return null;throw error;}
 }
+/** Resolution actions carry the project shown at click time. Read stock identity
+ * directly before each mutation, including writes to a resolved root's children. */
+export async function verifyResolutionProject(bb:BbPluginApi, rootId:string, targetId:string, projectId:string):Promise<void> {
+  bb = hostBoundary(bb);
+  const ids = rootId === targetId ? [targetId] : [rootId,targetId];
+  const rows = await Promise.all(ids.map(threadId => bb.sdk.threads.get({threadId})));
+  if (rows.some((row,i) => row.id!==ids[i] || row.projectId!==projectId || row.deletedAt!=null)) {
+    throw new RpcRefusal('conflict','Thread project changed. Refresh the board.');
+  }
+}
 // Fresh host authority between an index-served claim and its host write, with no scheduler key held: one parallel
 // `threads.get` per row the claim decided on (the target and its ancestors up to the caller and the Project chat).
 // Every row must still match the claim's capture, never the live index; the fresh rows heal the index either way.
@@ -194,7 +206,7 @@ async function spawnBoardReceipt(bb:BbPluginApi,threadId:string,offer:PreparedBo
 /** Plugin deliveries (results, reminders, restarts, rhythm) as ordinary stock sends, queued behind a running turn
  * (`auto` would follow the user's Enter setting and may steer). Their reason and delivery id travel as an agent-only
  * descriptor part (`server/delivery-descriptor.ts`); once-delivery storage de-duplicates. */
-async function sendPlugin(bb:BbPluginApi,args:PluginSend,beforeSend?:()=>Promise<void>,fence?:()=>boolean) {
+async function sendPlugin(bb:BbPluginApi,args:PluginSend,beforeSend?:()=>Promise<void>,fence?:()=>boolean,beforeDispatch?:()=>void) {
   // Anything thrown before the host call proves nothing was sent.
   const notSent=(error:unknown)=>{throw Object.assign(error instanceof Error?error:Error(String(error)),{notSent:true});};
   const trace={target:args.threadId,...(args.deliveryId?{batchId:args.deliveryId}:{}),log:(message:string)=>bb.log.info(message)};
@@ -202,14 +214,15 @@ async function sendPlugin(bb:BbPluginApi,args:PluginSend,beforeSend?:()=>Promise
   return sendInOrder(bb,args.threadId,async()=>{
     ordered('ok');
     let offer:Awaited<ReturnType<typeof boardPrepare>>;
-    try{await deliveryStep('send-ready',trace,async()=>{await beforeSend?.();});offer=await deliveryStep('board-prepare',trace,()=>boardPrepare(bb,args.threadId));if(fence)await verifyAuthority(bb,args.threadId,fence);}catch(error){return notSent(error);}
+    try{offer=await deliveryStep('board-prepare',trace,()=>boardPrepare(bb,args.threadId));if(fence)await verifyAuthority(bb,args.threadId,fence);await deliveryStep('send-ready',trace,async()=>{await beforeSend?.();});}catch(error){return notSent(error);}
     try {
       const end=deliverySpan('sdk-send',trace);
       let result:Awaited<ReturnType<BbPluginApi['sdk']['threads']['send']>>;
       try{
         if(fence&&!fence())throw Object.assign(Error('Authority revoked before send'),{notSent:true,code:'fenced'});
         const parts=[...args.input,descriptorPart({reason:args.reason,...(args.deliveryId?{deliveryId:args.deliveryId}:{})}),...offer.blocks];
-        result=await bb.sdk.threads.send({threadId:args.threadId,input:self?agentOnly(parts):parts,mode:'queue-if-active',...(self?{}:{senderThreadId:args.senderThreadId}),...(args.sendAt!==undefined?{sendAt:args.sendAt}:{})});
+        beforeDispatch?.();
+        result=await bb.sdk.threads.send({threadId:args.threadId,input:self&&!args.visible?agentOnly(parts):parts,mode:'queue-if-active',...(self?{}:{senderThreadId:args.senderThreadId}),...(args.sendAt!==undefined?{sendAt:args.sendAt}:{})});
         end('ok',result.delivery==='queued'?{queuedId:result.queuedMessage.id,...(typeof result.queuedMessage.createdAt==='number'?{enqueuedAt:result.queuedMessage.createdAt}:{})}:undefined);
       }catch(error){end('error');throw error;}
       await deliveryStep('board-accepted',trace,()=>boardAccepted(bb,args.threadId,offer,result));return result;
@@ -1019,19 +1032,24 @@ function createLifecycleOps(bb: BbPluginApi, { sendToThread, patchMetadata, send
       try { const held = await unlandedWork(env.path); return held ? { safe: false, reason: held.reason } : { safe: true }; }
       catch { return { safe: false, reason: "its worktree could not be checked" }; }
     },
-    async prepareReopen(id) {
+    async prepareReopen(id, scope) {
       let thread = await bb.sdk.threads.get({ threadId: id });
       if (thread.archivedAt != null) {
+        if(scope) await verifyResolutionProject(bb,scope.rootId,id,scope.projectId);
         await bb.sdk.threads.unarchive({ threadId: id });
         thread = await bb.sdk.threads.get({ threadId: id });
       }
       if (!thread.environmentId) {
-        if (thread.canRestoreEnvironment) await bb.sdk.threads.restoreEnvironment({ threadId: id });
+        if (thread.canRestoreEnvironment) {
+          if(scope) await verifyResolutionProject(bb,scope.rootId,id,scope.projectId);
+          await bb.sdk.threads.restoreEnvironment({ threadId: id });
+        }
         return;
       }
       const environment = await bb.sdk.environments.get({ environmentId: thread.environmentId });
       if (environment.status === 'destroyed') {
         if (!thread.canRestoreEnvironment) throw Error('Thread environment cannot be restored');
+        if(scope) await verifyResolutionProject(bb,scope.rootId,id,scope.projectId);
         await bb.sdk.threads.restoreEnvironment({ threadId: id });
       } else if (environment.status !== 'ready') throw Error('Thread environment is not ready');
     },
@@ -1308,9 +1326,10 @@ export const createServerAdapter: CreateServerAdapter = (bb, stateEnabled=()=>tr
     await sendOwnerVisible(bb,{threadId:id, input:input(text), mode:'auto'});
   };
   // The only writer of WProjects plugin metadata: the index applies each successful write and forgets a failed one.
-  const patchMetadata: ServerAdapter["patchMetadata"] = async (id, set, remove) => {
+  const patchMetadata: ServerAdapter["patchMetadata"] = async (id, set, remove, scope) => {
     const previous=await index.metadata(id).catch(()=>undefined);
     const changed=!previous||Object.entries(set).some(([key,value])=>JSON.stringify(previous[key])!==JSON.stringify(value))||(remove??[]).some(key=>key in previous);
+    if(scope) await verifyResolutionProject(bb,scope.rootId,id,scope.projectId);
     index.writing(id);
     let result: Record<string, unknown>;
     try { result = await bb.sdk.threads.updatePluginMetadata({ threadId: id, set: { ...set }, remove }); }
@@ -1604,10 +1623,10 @@ export const createServerAdapter: CreateServerAdapter = (bb, stateEnabled=()=>tr
     },
     async pendingRequests(threadId) { return (await bb.sdk.threads.interactions.list({ threadId })).map(r => ({ id: r.id, kind: r.payload.kind })); },
     // The SDK rpc context tells `plugin` from `client` only (the app, the bb CLI and agents are all `client`), so RPC resolves default to `unknown`.
-    async markResolved(id, resolved, by = "unknown", extra) {
+    async markResolved(id, resolved, by = "unknown", extra, scope) {
       // One write per thread: a close carries its keys in the same patch (`extra`); every close key it does not carry is cleared.
-      if (resolved) await patchMetadata(id, { resolved, resolvedAt: Date.now(), resolvedBy: by, ...extra }, ["reopenRequestId", "reopenPending", "reopenedBy", "reopenedAt", ...CLOSE_KEYS.filter(key => extra?.[key] === undefined)]);
-      else await patchMetadata(id, { resolved, reopenedBy: by, reopenedAt: Date.now() }, ["resolvedAt", "resolvedBy", "autoArchivedAt", "archiveBlockedReason", "archiveBlockedAt", "archiveNotifiedReason", "reopenRequestId", "reopenPending", ...CLOSE_KEYS]);
+      if (resolved) await patchMetadata(id, { resolved, resolvedAt: Date.now(), resolvedBy: by, ...extra }, ["reopenRequestId", "reopenPending", "reopenedBy", "reopenedAt", ...CLOSE_KEYS.filter(key => extra?.[key] === undefined)],scope);
+      else await patchMetadata(id, { resolved, reopenedBy: by, reopenedAt: Date.now() }, ["resolvedAt", "resolvedBy", "autoArchivedAt", "archiveBlockedReason", "archiveBlockedAt", "archiveNotifiedReason", "reopenRequestId", "reopenPending", ...CLOSE_KEYS],scope);
     },
     async archiveThread(id) { await bb.sdk.threads.archive({ threadId: id }); },
     clearResolvedOnUserMessage(onCleared) { onResolvedCleared = onCleared; },
@@ -1798,6 +1817,54 @@ export function defineSettings(bb: BbPluginApi) {
   });
 }
 
+/** Attention reads go through this adapter, not around it: no other module touches `bb.sdk`. */
+export function attentionRuntime(bb: BbPluginApi): Omit<import("./server/attention/host").ThreadPort, "send"> {
+  bb = hostBoundary(bb);
+  return {
+    async get(args, view) {
+      if (view !== "inventory") return bb.sdk.threads.get(args);
+      // Stock exposes the status clock on inventory rows, not on the detail endpoint.
+      const rows = await bb.sdk.threads.list({threadIds:[args.threadId], includeHidden:true, limit:1});
+      const row = rows.find(thread => thread.id === args.threadId);
+      if (row) return row;
+      // Archived/deleted rows may be absent from inventory. Preserve their exclusion;
+      // never certify a visible row with clocks from another projection.
+      return {...await bb.sdk.threads.get(args), latestAttentionAt:null};
+    },
+    listEvents: args => bb.sdk.threads.events.list(args as never) as never,
+    listChildren: args => bb.sdk.threads.list(args as never) as never,
+  };
+}
+
+/**
+ * The one sender a continuation may use. It travels as a plugin delivery, so it never steers a
+ * running turn (`queue-if-active`, not `auto`), it carries a delivery id keyed to the ending, and
+ * the admission runs inside `beforeSend` — after ordering, immediately before the host call.
+ */
+export function continuationSender(bb: BbPluginApi): import("./server/attention/admission").ContinuationPort {
+  bb = hostBoundary(bb);
+  return async args => {
+    const withheld: { current: { gate: string; reason: string } | null } = { current: null };
+    const withhold = (verdict: { gate: string; reason: string }): never => {
+      withheld.current = { gate: verdict.gate, reason: verdict.reason };
+      throw Object.assign(new Error(`Attention continuation withheld at ${verdict.gate}`), { notSent: true });
+    };
+    try {
+      await sendPlugin(bb, { threadId: args.threadId, input: input(args.text), reason: "attention-continuation", deliveryId: args.deliveryId, visible: true }, async () => {
+        const verdict = await args.admit();
+        if (!verdict.admit) withhold(verdict);
+      }, undefined, () => {
+        const revoked = args.revoked();
+        if (revoked) withhold(revoked);
+      });
+      return { sent: true as const };
+    } catch (error) {
+      if (withheld.current) return { sent: false as const, ...withheld.current };
+      throw error;
+    }
+  };
+}
+
 /** Plain project bridge for the shell; SDK argument construction stays in this adapter. */
 export function shellRuntime(bb: BbPluginApi) {
   bb = hostBoundary(bb);
@@ -1884,9 +1951,9 @@ export function completionBridge(bb: BbPluginApi) {
 }
 
 /** One bounded archive window; SDK arguments stay at the adapter boundary. */
-export async function readBoardArchive(bb:BbPluginApi,projectId:string,coordinatorId:string,offset:number,limit:number):Promise<import('./types').ProjectThread[]> {
+export async function readBoardArchive(bb:BbPluginApi,projectId:string,offset:number,limit:number):Promise<import('./types').ProjectThread[]> {
  bb=hostBoundary(bb);
  if(!Number.isInteger(offset)||offset<0||offset>BOARD_ARCHIVE_MAX||!Number.isInteger(limit)||limit<1||limit>BOARD_ARCHIVE_MAX)throw Error('Invalid Board archive window');
- const rows=await bb.sdk.threads.list({projectId,archived:true,parentThreadId:coordinatorId,includeHidden:true,offset,limit});
+ const rows=await bb.sdk.threads.list({projectId,archived:true,includeHidden:true,offset,limit});
  return rows.map(t=>({id:t.id,href:threadHref(projectId,t.id),title:t.title??t.id,parentId:t.parentThreadId,archivedAt:t.archivedAt,pinnedAt:t.pinnedAt,environmentId:t.environmentId,latestAttentionAt:t.latestAttentionAt,status:'idle',hasPendingInteraction:t.hasPendingInteraction,isUnread:false,backgroundCommands:0,indicator:'none',indicatorLabel:null,providerId:t.providerId,createdAt:t.createdAt,updatedAt:t.updatedAt}));
 }

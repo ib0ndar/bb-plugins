@@ -23,5 +23,5 @@ export function registerApp(app: PluginAppBuilder): void {
   appAdapter.registerPaneTab(app, { id: OVERVIEW_TAB_ID, title: t("tab.title"), icon: THREADS_ICON, component: PaneTab, useVisible: ({threadId})=>!!useOverviewCoordinator(threadId) });
   appAdapter.registerThreadTab(app, { id: THREAD_TAB_ID, title: t("tab.title"), icon: THREADS_ICON, component: ThreadTab, useVisible });
   appAdapter.registerThreadCard(app, ThreadCard);
-  appAdapter.registerThreadAction(app, { id: "needs-you", title: t("tab.title") });
+  appAdapter.registerThreadAction(app, { id: "needs-you" });
 }

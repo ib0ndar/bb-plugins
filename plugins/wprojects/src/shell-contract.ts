@@ -38,7 +38,7 @@ export const shellRpcFields = {
   profileRead: { input: z.object({projectId:projectIdSchema,fresh:z.boolean().optional()}).strict(), output: z.custom<ProfilesView>(value => !!value && typeof value === 'object') },
   agentActivity: { input:z.object({threadIds:z.array(threadIdSchema).max(40)}).strict(), output:z.object({activity:z.record(z.string(),z.object({turnStartedAt:z.number().optional(),activity:z.string().optional()}))}) },
   threadDetails: { input: z.object({threadIds:z.array(threadIdSchema).min(1).max(200)}).strict(), output:z.object({details:z.record(z.string(),z.object({model:z.string().nullable().optional(),effort:z.string().nullable().optional(),profileId:z.string().optional(),fallbackFrom:z.string().optional(),serviceTier:z.string().optional()}))}) },
-  taskGates: { input: z.object({threadIds:z.array(threadIdSchema).min(1).max(200)}).strict(), output:z.object({gates:z.record(z.string(),gateSchema),errors:z.array(z.string())}) },
+  taskGates: { input: z.object({threadIds:z.array(threadIdSchema).min(1).max(200)}).strict(), output:z.object({gates:z.record(z.string(),gateSchema),errors:z.array(z.string()),families:z.record(z.string(),z.array(z.string()))}) },
   profileSummary: { input: z.object({projectId:projectIdSchema}).strict(), output: z.object({implicit:z.boolean(),default:z.string(),errors:z.array(z.string()),rows:z.array(z.object({id:z.string(),name:z.string(),model:z.string(),effort:z.string(),use:z.string(),enabled:z.boolean(),autoFallback:z.boolean(),explicitOnly:z.boolean(),reason:z.string().optional()}))}) },
   roster: { input: z.object({ counts: z.boolean().optional(), recovery:z.enum(STATE_RECOVERY_CAUSES).optional() }).strict(), output: z.object({ projects: z.array(shellProjectSchema), preferences: prefsSchema }) },
   project: { input: z.object({ projectId: projectIdSchema }).strict(), output: shellProjectSchema },
@@ -52,6 +52,7 @@ export const shellRpcFields = {
   createProject: { input: z.object({ requestId: z.string().uuid(), name: z.string().trim().min(1).max(200), hostId: z.string().min(1), path: z.string().min(1), goal: z.string().max(16000).optional(), appearance: appearanceSchema }).strict(), output: z.union([shellProjectSchema,z.object({outcome:z.literal("rejected"),message:z.string()})]) },
   /** Stock `pendingTodos` and pending interactions as plan views, read when Tasks renders (L7). */
   threadPlans: { input: z.object({ threadIds: z.array(threadIdSchema).min(1).max(200) }).strict(), output: z.object({ plans: z.record(z.string(), z.custom<import('./app/thread-plans').ThreadPlanView>()), errors: z.record(z.string(), z.string()) }) },
+  judgedEndings: {input:z.object({threadIds:z.array(threadIdSchema), expectedClocks:z.record(z.string(),z.object({attentionAt:z.number(),statusChangedAt:z.number().optional()})).optional()}).strict(),output:z.object({facts:z.record(z.string(),z.custom<import('./thread-turn').JudgedEnding>()),unavailable:z.array(threadIdSchema)})},
   chatMarks: { input: z.object({ threadIds: z.array(threadIdSchema).min(1).max(200) }).strict(), output: z.object({ resolved: z.record(z.string(), z.number().nullable()) }) },
   taskGate: { input: z.object({ threadId: threadIdSchema, projectId: projectIdSchema.optional(), coordinatorId: threadIdSchema.optional() }).strict(), output: gateSchema },
   acceptResult: { input: z.unknown(), output: z.never() },

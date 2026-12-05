@@ -23,7 +23,7 @@ export function createTaskSnapshots(storage:()=>Storage=()=>localStorage) {
   const key=(id:string)=>`${PREFIX}${id}`;
   const remember=(id:string,value:TaskSnapshot)=>{cache.set(id,value);if(cache.size>100){const oldest=cache.keys().next().value!;cache.delete(oldest);serialized.delete(oldest);}};
   /**
-   * Keeps the newest KEEP snapshots by the save time each stored payload carries (owner decision `qst_mvqcr4sevh`).
+   * Keeps the newest KEEP snapshots by the save time each stored payload carries (owner decision).
    * Every prune reads each stored payload's `savedAt` from its tail (written last by this and the previous version) and
    * parses none; a payload without that tail counts as oldest. An older client after a rollback writes, rewrites and
    * prunes the same keys, so no copy of the times is kept between writes.

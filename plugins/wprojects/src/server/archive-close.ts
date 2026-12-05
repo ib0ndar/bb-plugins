@@ -63,7 +63,7 @@ export async function mainCheckout(path: string, git: Git = execGit): Promise<st
  * id, the main checkout never) and its local branches (name carries the id; a branch without it, such as a shared
  * `develop` the worktree was made on, is never the thread's). Writes happen in the order tag, worktree, branch, and a
  * branch is deleted by compare-and-swap on the sha it was judged at, and only when merged: unmerged work keeps its branch
- * beside `preserve/<thread>` (owner decision tag-keep, qst_tf48adaubv, 2026-11-18).
+ * beside `preserve/<thread>` (owner decision tag-keep, 2026-11-18).
  */
 export async function sweepThreadGit({threadId, checkouts, git = execGit}: {threadId: string; checkouts: readonly string[]; git?: Git}): Promise<CloseEntry[]> {
   const preserveRef = preserveRefOf(threadId);

@@ -7,6 +7,14 @@ it('counts each displayed root item and helper once, with globally unique identi
  const rows=rowSteps([makeThread({id:'root'}),makeThread({id:'review'})],{root:plan('root','completed'),review:plan('review','failed')},{});
  expect(rows).toHaveLength(2);expect(new Set(rows.map(s=>s.id)).size).toBe(2);expect(rows.map(s=>s.status)).toEqual(['completed','failed']);
 });
+it('uses the explicit root even when the helper is returned first',()=>{
+ const helper=makeThread({id:'review',parentId:'root'}),root=makeThread({id:'root',archivedAt:1});
+ const rows=rowSteps([helper,root],{root:plan('root','completed'),review:plan('review')},{},{},root.id);
+ expect(rows.map(({threadId,helper,status})=>({threadId,helper,status}))).toEqual([
+  {threadId:'root',helper:false,status:'completed'},
+  {threadId:'review',helper:true,status:'skipped'},
+ ]);
+});
 it.each(['idle','error','pending'] as const)('does not animate a saved active step when its thread is %s',status=>{
  expect(rowSteps([makeThread({id:'root',status})],{root:plan('root')},{})[0]!.status).toBe(status==='error'?'failed':'pending');
 });

@@ -28,11 +28,11 @@ describe("Job 2 Overview states", () => {
     expect(screen.queryByTestId("banner-disabled")).toBeNull(); expect(screen.getByTestId("row")).toBeTruthy(); expect(screen.queryByRole("button", { name: "Pause task creation" })).toBeNull();
   });
   it("no children explains the next action, distinct from all resolved", () => {
-    setup(makeState(), []); expect(screen.getByTestId("overview-empty").textContent).toContain("No tasks yet.");
+    setup(makeState(), []); expect(screen.getByTestId("overview-empty").textContent).toContain("No threads yet");
     expect(screen.queryByTestId("overview-resolved")).toBeNull();
   });
   it("all resolved keeps history accessible without obsolete mode guidance", () => {
-    const { world, redraw } = setup(); world.marks = { [world.threads[0]!.id]: true }; redraw();
+    const { world, redraw } = setup(makeState(),[makeThread({status:"idle"})]); world.marks = { [world.threads[0]!.id]: true }; redraw();
     expect(screen.queryByTestId("overview-resolved")).toBeNull();
     expect(screen.queryByTestId("overview-empty")).toBeNull();
     const history=screen.getByRole("button",{name:/Resolved/});expect(history.getAttribute("aria-expanded")).toBe("false");

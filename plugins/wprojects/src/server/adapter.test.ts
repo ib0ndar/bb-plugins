@@ -692,7 +692,7 @@ describe("SDK adapter", () => {
     f.harness.inspection.sdk.stub("providers.list", async () => [
       { id: "codex", available: true, capabilities: caps(["full"]) },
       { id: "claude-code", available: true, capabilities: caps(["accept-edits"]) },
-      { id: "acp-kira", available: true, family: "acp", reasoningLevels: [{ id: "low", label: "Low" }, { id: "max", label: "Max" }], capabilities: caps(["accept-edits", "full"]) },
+      { id: "acp-assistant", available: true, family: "acp", reasoningLevels: [{ id: "low", label: "Low" }, { id: "max", label: "Max" }], capabilities: caps(["accept-edits", "full"]) },
       { id: "acp-mwapi", available: true, family: "acp", capabilities: caps(["accept-edits", "full"]) },
       { id: "acp-opencode", available: true, family: "acp", capabilities: caps(["accept-edits", "full"], "workspace") },
       { id: "pi", available: false, capabilities: caps(["full"]) },
@@ -702,11 +702,11 @@ describe("SDK adapter", () => {
     f.harness.inspection.sdk.stub("providers.models", async (args: any) => {
       if (args.providerId === "claude-code") throw new Error("catalog transport");
       if (args.providerId === "acp-mwapi") return { ...ok([]), modelLoadError: { code: "failed", detail: "line one\n" + "x".repeat(300), providerId: "acp-mwapi" } };
-      if (args.providerId === "acp-kira") return ok([model("custom:mwapi:claude-sonnet-5-5", ["low", "max"]), model("plain", [])], [model("picked", [], "unknown")]);
+      if (args.providerId === "acp-assistant") return ok([model("custom:mwapi:claude-sonnet-5-5", ["low", "max"]), model("plain", [])], [model("picked", [], "unknown")]);
       return ok([model("cheap", ["tiny"])]);
     });
     const catalog = await createServerAdapter(f.bb).providerCatalog("proj_test");
-    expect(catalog.map(p => [p.id, p.state])).toEqual([["codex", "ready"], ["claude-code", "models-failed"], ["acp-kira", "ready"], ["acp-mwapi", "models-failed"], ["acp-opencode", "ready"], ["pi", "unavailable"]]);
+    expect(catalog.map(p => [p.id, p.state])).toEqual([["codex", "ready"], ["claude-code", "models-failed"], ["acp-assistant", "ready"], ["acp-mwapi", "models-failed"], ["acp-opencode", "ready"], ["pi", "unavailable"]]);
     expect(catalog[1]).toMatchObject({ available: true, loadError: { code: "failed" } });
     const mwapi = catalog[3]!.loadError!;
     expect(mwapi.code).toBe("failed"); expect(mwapi.message.length).toBeLessThanOrEqual(200); expect(mwapi.message).not.toContain("\n");
@@ -714,14 +714,14 @@ describe("SDK adapter", () => {
     expect(catalog[2]!.models.map(m => [m.model, m.reasoningDiscovery])).toEqual([["custom:mwapi:claude-sonnet-5-5", "known"], ["plain", "known"], ["picked", "unknown"]]);
     expect(catalog[4]!.scope).toBe("workspace"); expect(catalog[0]!.permissionEnforcement).toBeUndefined();
     // One model read per available provider, none for an unavailable one; `only` narrows the list.
-    expect(f.harness.inspection.sdk.callsTo("providers.models").map(([a]: any) => a.providerId)).toEqual(["codex", "claude-code", "acp-kira", "acp-mwapi", "acp-opencode"]);
+    expect(f.harness.inspection.sdk.callsTo("providers.models").map(([a]: any) => a.providerId)).toEqual(["codex", "claude-code", "acp-assistant", "acp-mwapi", "acp-opencode"]);
     expect(f.harness.inspection.sdk.callsTo("providers.models")[0]).toEqual([{ providerId: "codex", projectId: "proj_test" }]);
-    expect((await createServerAdapter(f.bb).providerCatalog("proj_test", ["acp-kira"])).map(p => p.id)).toEqual(["acp-kira"]);
+    expect((await createServerAdapter(f.bb).providerCatalog("proj_test", ["acp-assistant"])).map(p => p.id)).toEqual(["acp-assistant"]);
   });
   it("buildChildSpawn omits reasoningLevel when effort is null", () => {
-    const args = { projectId: "proj_test", coordinatorThreadId: "coord", title: "x", prompt: "x", providerId: "acp-kira", model: "plain", metadata: {} };
+    const args = { projectId: "proj_test", coordinatorThreadId: "coord", title: "x", prompt: "x", providerId: "acp-assistant", model: "plain", metadata: {} };
     expect(buildChildSpawn({ ...args, effort: null }, "host")).not.toHaveProperty("reasoningLevel");
-    expect(buildChildSpawn({ ...args, effort: "high" }, "host")).toMatchObject({ reasoningLevel: "high", providerId: "acp-kira" });
+    expect(buildChildSpawn({ ...args, effort: "high" }, "host")).toMatchObject({ reasoningLevel: "high", providerId: "acp-assistant" });
   });
   it("does not advertise permission modes above the project host ceiling", async () => {
     const f = await host();
@@ -2243,7 +2243,7 @@ it('keeps unrelated errors during closing visible as handler errors', async () =
 
 it('drops undefined result properties inside the RPC wrapper (host answers them with non_json_result)', async () => {
   const f = await host(); const a = createServerAdapter(f.bb);
-  const handlers = Object.fromEntries(Object.keys(rpcContract).map(name => [name, name === 'taskGates' ? async () => ({ gates: { thr_a: { projectId: 'p', coordinatorId: '', threadId: 'thr_a', resolved: false, pending: false, notice: undefined } }, errors: [] }) : async () => { throw Error('unused'); }])) as any;
+  const handlers = Object.fromEntries(Object.keys(rpcContract).map(name => [name, name === 'taskGates' ? async () => ({ gates: { thr_a: { projectId: 'p', coordinatorId: '', threadId: 'thr_a', resolved: false, pending: false, notice: undefined } }, errors: [], families: {thr_a:['thr_a']} }) : async () => { throw Error('unused'); }])) as any;
   a.registerRpc(handlers);
   const out: any = await f.harness.behavior.callRpc('taskGates', { threadIds: ['thr_a'] });
   expect('notice' in out.gates.thr_a).toBe(false);
@@ -4626,4 +4626,22 @@ describe('wprojects_post under rhythm through the real tool path (coordinator-rh
   expect(body(await post('s',service('coordinator-slot')))).toContain('Posted.');
   expect(body(await post('s',service('coordinator-slot')))).toContain('turn-posted');
  });
+});
+
+it.each(['unarchive','restore','mark'] as const)('refuses a project move during the preparatory read for %s',async phase=>{
+  const f=await host(), sdk=f.harness.inspection.sdk, a=createServerAdapter(f.bb);
+  let project='proj_test';
+  sdk.stub('threads.get',async()=> {
+    const row=makeThreadResponse({id:'child',projectId:project,environmentId:'env',archivedAt:phase==='unarchive'?123:null,canRestoreEnvironment:true});
+    if(phase==='unarchive')project='other';
+    return row;
+  });
+  sdk.stub('environments.get',async()=>{project='other';return {status:'destroyed'};});
+  sdk.stub('threads.getPluginMetadata',async()=>{project='other';return {};});
+  const scope={rootId:'child',projectId:'proj_test'};
+  const action=phase==='mark'?a.markResolved('child',true,'app',undefined,scope):a.prepareReopen('child',scope);
+  await expect(action).rejects.toThrow('Thread project changed');
+  expect(sdk.callsTo('threads.unarchive')).toHaveLength(0);
+  expect(sdk.callsTo('threads.restoreEnvironment')).toHaveLength(0);
+  expect(sdk.callsTo('threads.updatePluginMetadata')).toHaveLength(0);
 });

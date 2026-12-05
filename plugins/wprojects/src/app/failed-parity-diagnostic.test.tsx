@@ -42,9 +42,9 @@ it.each([
  render(withAdapter(adapter,<Overview coordinatorId="coord"/>));
  // This host exposes no native plan endpoint, so the server Board counts are not canonical: rows keep local placement and headings stay label-only.
  expect(state.agents).toBeUndefined();
- expect(screen.getByTestId('group-'+scenario.group).querySelector('[data-group-heading]')!.textContent).not.toMatch(/\d|•/);
- if(!scenario.closed)expect(screen.getByTestId('group-'+scenario.group).textContent).toContain('Original');
- if(scenario.group!=='failed')expect(screen.queryByTestId('group-failed')).toBeNull();
- expect(screen.getByTestId('group-working').textContent).toContain('Continuation');
+ const group=scenario.closed?'resolved':scenario.status==='error'?'Your turn':scenario.status==='active'?'Continuing without you':'On hold';
+ expect(screen.getByTestId('group-'+group).querySelector('[data-group-heading]')!.textContent).not.toMatch(/\d|•/);
+ if(!scenario.closed)expect(screen.getByTestId('group-'+group).textContent).toContain('Original');
+ expect(screen.getByRole('region',{name:'Continuing without you'}).textContent).toContain('Continuation');
  }finally{cleanup();router.dispose();await host.harness.lifecycle.dispose();}
 });

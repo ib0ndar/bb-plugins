@@ -56,7 +56,9 @@ if(process.argv.includes('--capture')){
   await shot('01-idle-desktop');await idle.getByRole('button',{name:'Toggle steps: Completed plan, open conversation',exact:true}).click();await idle.getByRole('button',{name:'5 done',exact:true}).click();await idle.getByText('Completed step 1',{exact:true}).waitFor();await shot('02-completed-steps');
   await page.setViewportSize({width:390,height:844});await showOverview();await idle.getByRole('button',{name:'Completed plan, open conversation',exact:true}).waitFor();await shot('03-idle-phone');await page.setViewportSize({width:1440,height:1000});
   const [owner]=await Promise.all([context.waitForEvent('page'),idle.getByRole('button',{name:'Completed plan, open conversation',exact:true}).click({modifiers:['Control']})]);
-  await owner.getByRole('button',{name:'Mark resolved',exact:true}).click();await owner.close();
+  const header=owner.locator('header:has([data-thread-header-workflow-actions])');
+  await header.getByRole('button',{name:'Thread actions',exact:true}).click();
+  await owner.getByRole('menuitem',{name:'Resolve',exact:true}).click();await owner.close();
   const resolved=overview.getByTestId('group-resolved');await resolved.getByRole('button',{name:/^Resolved/}).waitFor();
   assert.equal(await resolved.locator('[data-group-heading]').getAttribute('aria-expanded'),'false');
   await resolved.locator('[data-group-heading]').click();await resolved.getByRole('button',{name:'Completed plan, open conversation',exact:true}).waitFor();await shot('04-explicit-resolved');

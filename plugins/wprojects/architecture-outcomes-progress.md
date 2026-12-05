@@ -111,8 +111,7 @@ Opt-in per project through the `rhythm` block of `project.json` (OpenSpec change
 
 ### Thread plans and attention
 
-The fixed panel and visible heading are **Task Board** (owner-picked layout A,
-`qst_hp452i6sac`). Its optional **Pinned** section moves pinned root tasks out of
+The fixed panel and visible heading are **Task Board** (owner-picked layout A). Its optional **Pinned** section moves pinned root tasks out of
 their ordinary display groups without duplicating rows or changing canonical
 status/closure. Native `pinnedAt` is copied through the app adapter and sorted
 newest first; sidebar and board share pin state, with no new persistence schema.

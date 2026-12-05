@@ -36,7 +36,7 @@ vi.mock("@get-bb/plugin-sdk/app", async (importOriginal) => {
   };
 });
 
-import { ProjectIcon, ThreadRowMenu, registerResolveCommand, appAdapter, resetChatMarksMemory, resetMarksStore, resetSidebarPresentation, useShellData, useChatMarks, useRootChats, useListThreads, useProjectSignalState, useShellRpc, useSidebarChats, CoordinatorNotifications, registerReportAction, useThreadsHeader, useOverviewCoordinator } from "./bb-adapter-app";
+import { ProjectIcon, ThreadRowMenu, registerResolveCommand, appAdapter, resetChatMarksMemory, resetMarksStore, resetSidebarPresentation, useCurrentEndings, useShellData, useChatMarks, useRootChats, useListThreads, useProjectSignalState, useShellRpc, useSidebarChats, CoordinatorNotifications, registerReportAction, useThreadsHeader, useOverviewCoordinator } from "./bb-adapter-app";
 import * as agentsFocus from "./app/agents-focus";
 import { Overview } from "./app/Overview";
 import { ThreadCard } from "./app/ThreadCard";
@@ -71,12 +71,11 @@ describe('report message action', () => {
   });
 });
 
-describe('batched native header actions', () => {
+describe('batched native thread actions', () => {
   const row = (id:string, parentThreadId:string|null, status='idle', hasPendingInteraction=false) =>
     ({id,projectId:'proj_a',parentThreadId,hasPendingInteraction,displayTitle:id,status,activity:{backgroundCommands:[]}});
   const gate = (id:string,resolved=false) => ({threadId:id,projectId:'proj_a',coordinatorId:'thr_root',resolved,pending:false});
   const state = {id:'proj_a',name:'A',enabled:true,coordinatorId:'thr_root',coordinatorStatus:'ready',transition:false,canCancelTransition:false,presentation:{version:1,icon:'Folder',color:'rose'},presentationVersion:'one'};
-  let action:any;
   let menu:any;
   let metadata:any;
   let probe:any;
@@ -88,11 +87,89 @@ describe('batched native header actions', () => {
     sdk.rpcCall.mockReset();
     sdk.rpcCall.mockImplementation(async (method:string) => method==='project' ? state : method==='taskGates' ? {gates:{thr_child:gate('thr_child'),thr_pending:{...gate('thr_pending',true),pending:true}},errors:[]} : gate('thr_child',true));
     const register=vi.fn();
-    appAdapter.registerThreadAction({slots:{experimental_threadHeaderAction:vi.fn(),experimental_threadAction:register}} as any,{id:'needs-you',title:'Threads'});
-    expect(register).toHaveBeenCalledTimes(3); action=register.mock.calls[0]![0]; menu=register.mock.calls[1]![0];
+    appAdapter.registerThreadAction({slots:{experimental_threadHeaderAction:vi.fn(),experimental_threadAction:register}} as any,{id:'needs-you'});
+    expect(register).toHaveBeenCalledTimes(2); menu=register.mock.calls[0]![0];
   });
   afterEach(()=>{cleanup();sdk.sidebar={status:'ready',threads:[]};sdk.client={};sdk.realtime=null;});
-  const item=(id:string,data:any)=>action.item({thread:{id},data,experimental_panel:{openTab:()=>true}});
+  const menuItem=(id:string,data:any,archivedAt:number|null=null)=>menu.item({thread:{id,archivedAt},data});
+  it('shows only confirmed project membership while the SDK updates a move', () => {
+    const member = row('thr_moved', null);
+    sdk.sidebar = {status:'ready', threads:[member]};
+    const view = renderHook(() => ({
+      a:appAdapter.useBoardMembers!('proj_a'), b:appAdapter.useBoardMembers!('proj_b'),
+      sidebar:useListThreads(),
+    }));
+    const moved = {...member, projectId:'proj_b'};
+    sdk.sidebar = {status:'loading', threads:[moved]};
+    view.rerender();
+    expect(view.result.current.a).toMatchObject({updating:true, threads:[{id:member.id}]});
+    expect(view.result.current.b.threads).toEqual([]);
+    expect(view.result.current.sidebar.rows).toMatchObject([{projectId:'proj_a'}]);
+    sdk.sidebar = {status:'ready', threads:[moved]};
+    view.rerender();
+    expect(view.result.current.a.threads).toEqual([]);
+    expect(view.result.current.b).toMatchObject({updating:false, threads:[{id:member.id}]});
+    expect(view.result.current.sidebar.rows).toMatchObject([{projectId:'proj_b'}]);
+  });
+  it('holds a visible judged request on read failure until a successful read clears it', async () => {
+    const id='thr_held_request';
+    const threads=[makeThread({id,parentId:null})];
+    const fact={kind:'request',messageAt:12,attentionAt:12,summary:'Confirm access'};
+    sdk.rpcCall.mockResolvedValue({facts:{[id]:fact},unavailable:[]});
+    const view=renderHook(()=>useCurrentEndings(threads));
+    await waitFor(()=>expect(view.result.current.data[id]).toEqual(fact));
+    sdk.rpcCall.mockResolvedValue({facts:{},unavailable:[id]});
+    await act(()=>view.result.current.refresh());
+    expect(view.result.current).toMatchObject({status:'error',data:{[id]:{...fact,lastKnown:true}}});
+    sdk.rpcCall.mockRejectedValue(new Error('offline'));
+    await act(()=>view.result.current.refresh());
+    expect(view.result.current.data[id]).toEqual({...fact,lastKnown:true});
+    sdk.rpcCall.mockResolvedValue({facts:{},unavailable:[]});
+    await act(()=>view.result.current.refresh());
+    expect(view.result.current).toMatchObject({status:'ready',data:{}});
+    expect(view.result.current.data[id]).toBeUndefined();
+  });
+  it('holds the finished verdict while coordinator recovery parks reads until confirmed absence', async () => {
+    const id='thr_confirmed_finished';
+    const threads=[makeThread({id,parentId:null,latestAttentionAt:12})];
+    const fact={kind:'finished',messageAt:12,attentionAt:12,summary:'Done'};
+    sdk.rpcCall.mockResolvedValue({facts:{[id]:fact},unavailable:[]});
+    const view=renderHook(({active})=>useCurrentEndings(threads,active),{initialProps:{active:true}});
+    await waitFor(()=>expect(view.result.current.data[id]).toEqual(fact));
+    sdk.rpcCall.mockClear();
+    view.rerender({active:false});
+    await act(()=>view.result.current.refresh());
+    expect(view.result.current.data[id]).toEqual({...fact,lastKnown:true});
+    expect(sdk.rpcCall).not.toHaveBeenCalled();
+    sdk.rpcCall.mockResolvedValue({facts:{},unavailable:[]});
+    view.rerender({active:true});
+    await waitFor(()=>expect(view.result.current.data[id]).toBeUndefined());
+  });
+  it('retains a request through the row clock changing, delayed and failed reads, then a fresh omission',async()=>{
+    const id='thr_clocked',other='thr_other_clocked';
+    const threads=[makeThread({id,parentId:null,latestAttentionAt:12}),makeThread({id:other,parentId:null,latestAttentionAt:10})];
+    const fact={kind:'request',messageAt:11,attentionAt:12,summary:'Confirm access'};
+    const ready={kind:'finished',messageAt:9,attentionAt:10,summary:'Done'};
+    sdk.rpcCall.mockResolvedValue({facts:{[id]:fact,[other]:ready},unavailable:[]});
+    const view=renderHook(({rows})=>useCurrentEndings(rows),{initialProps:{rows:threads}});
+    await waitFor(()=>expect(view.result.current.data[id]).toEqual(fact));
+    let fail!:(error:Error)=>void;
+    sdk.rpcCall.mockImplementation(()=>new Promise((_resolve,reject)=>{fail=reject;}));
+    sdk.rpcCall.mockClear();
+    view.rerender({rows:[{...threads[0]!,latestAttentionAt:13},threads[1]!]});
+    await waitFor(()=>expect(sdk.rpcCall).toHaveBeenCalledTimes(1));
+    expect(view.result.current).toMatchObject({status:'loading',data:{[id]:{...fact,lastKnown:true}}});
+    await act(async()=>fail(new Error('history temporarily unavailable')));
+    expect(view.result.current).toMatchObject({status:'error',data:{[id]:{...fact,lastKnown:true}}});
+    sdk.rpcCall.mockResolvedValue({facts:{[id]:fact,[other]:ready},unavailable:[]});
+    await act(()=>view.result.current.refresh());
+    expect(view.result.current).toMatchObject({status:'loading',data:{[id]:{...fact,lastKnown:true},[other]:ready}});
+    expect(view.result.current.data[other]?.lastKnown).toBeUndefined();
+    sdk.rpcCall.mockResolvedValue({facts:{[other]:ready},unavailable:[]});
+    await act(()=>view.result.current.refresh());
+    expect(view.result.current).toMatchObject({status:'ready',data:{[other]:ready}});
+    expect(view.result.current.data[id]).toBeUndefined();
+  });
   it.each(['success','error'])('fix5 independent project %s settles while B stays pending',async outcome=>{
     const {useShellData}=await import('./bb-adapter-app');
     let finishA!:(value:unknown)=>void,failA!:(error:Error)=>void,finishB!:(value:unknown)=>void;
@@ -129,31 +206,33 @@ describe('batched native header actions', () => {
   });
   it('keeps the retired header slot with its rich component when the host has it, and registers no plain Tasks action',()=>{
     const slot=vi.fn(),register=vi.fn();
-    appAdapter.registerThreadAction({slots:{experimental_threadHeaderAction:slot,experimental_threadAction:register}} as any,{id:'needs-you',title:'Threads'});
+    appAdapter.registerThreadAction({slots:{experimental_threadHeaderAction:slot,experimental_threadAction:register}} as any,{id:'needs-you'});
     expect(slot).toHaveBeenCalledExactlyOnceWith({id:'threads',title:'Tasks',component:expect.any(Function)});
     expect(register.mock.calls.map(([r])=>r.id)).not.toContain('threads');
   });
   it('registers Resolve without the retired header slot, and no second Tasks entry point',()=>{
     const register=vi.fn();
-    appAdapter.registerThreadAction({slots:{experimental_threadAction:register}} as any,{id:'needs-you',title:'Threads'});
-    expect(register.mock.calls.map(([r])=>r.id)).toEqual(['needs-you',expect.any(String),'appearance']);
-    expect(register.mock.calls.map(([r])=>r.id)).not.toContain('threads');
+    appAdapter.registerThreadAction({slots:{experimental_threadAction:register}} as any,{id:'needs-you'});
+    expect(register.mock.calls.map(([r])=>({id:r.id,placement:r.placement}))).toEqual([
+      {id:'needs-you-chat',placement:'menu'},
+      {id:'appearance',placement:'menu'},
+    ]);
   });
-  it('fix5 shares concurrent mounted header/menu/list reads and publishes equal results once',async()=>{
-    const header=renderHook(()=>action.useData({threadIds:['thr_child','thr_pending']}));
+  it('fix5 shares concurrent mounted menu/list reads and publishes equal results once',async()=>{
+    const threadMenu=renderHook(()=>menu.useData({threadIds:['thr_child','thr_pending']}));
     const context=renderHook(()=>menu.useData({threadIds:['thr_child']}));
     const list=renderHook(()=>appAdapter.useResolved(['thr_child','thr_pending']));
-    await waitFor(()=>expect(header.result.current.thr_child?.resolved).toBe(false));
+    await waitFor(()=>expect(threadMenu.result.current.thr_child?.resolved).toBe(false));
     await waitFor(()=>expect(context.result.current.thr_child?.resolved).toBe(false));
     await waitFor(()=>expect(list.result.current.marks.thr_child).toBe(false));
     expect(sdk.rpcCall.mock.calls.filter(([m])=>m==='project')).toHaveLength(1);
     expect(sdk.rpcCall.mock.calls.filter(([m])=>m==='taskGates')).toHaveLength(1);
-    const before=header.result.current;
+    const before=threadMenu.result.current;
     await act(async()=>{for(const listener of sdk.realtimeListeners)listener();});
     await waitFor(()=>expect(sdk.rpcCall.mock.calls.filter(([m])=>m==='project')).toHaveLength(2));
     await waitFor(()=>expect(sdk.rpcCall.mock.calls.filter(([m])=>m==='taskGates')).toHaveLength(2));
-    expect(header.result.current).toBe(before);
-    header.unmount();context.unmount();list.unmount();
+    expect(threadMenu.result.current).toBe(before);
+    threadMenu.unmount();context.unmount();list.unmount();
     const count=sdk.rpcCall.mock.calls.length;
     await act(async()=>{for(const listener of sdk.realtimeListeners)listener();});
     expect(sdk.rpcCall.mock.calls).toHaveLength(count);
@@ -167,30 +246,30 @@ describe('batched native header actions', () => {
     await act(async()=>{for(const listener of sdk.realtimeListeners)listener();});
     await waitFor(()=>expect(sdk.rpcCall.mock.calls.filter(([m])=>m==='project')).toHaveLength(2));
   });
-  it('fix5 refreshes the other mounted action after a successful write without a signal',async()=>{
+  it('fix5 refreshes the other mounted menu after a successful write without a signal',async()=>{
     let resolved=false;
     sdk.rpcCall.mockImplementation(async(method:string,input:any)=>{
       if(method==='project')return state;
       if(method==='setResolved'){resolved=input.resolved;return gate('thr_child',resolved);}
       return {gates:{thr_child:gate('thr_child',resolved)},errors:[]};
     });
-    const header=renderHook(()=>action.useData({threadIds:['thr_child']}));
+    const threadMenu=renderHook(()=>menu.useData({threadIds:['thr_child']}));
     const context=renderHook(()=>menu.useData({threadIds:['thr_child']}));
     await waitFor(()=>expect(context.result.current.thr_child?.resolved).toBe(false));
-    act(()=>header.result.current.thr_child.run());
+    act(()=>threadMenu.result.current.thr_child.run());
     await waitFor(()=>expect(context.result.current.thr_child?.resolved).toBe(true));
     expect(sdk.rpcCall.mock.calls.filter(([m])=>m==='setResolved')).toHaveLength(1);
     act(()=>context.result.current.thr_child.run());
-    await waitFor(()=>expect(header.result.current.thr_child?.resolved).toBe(false));
-    expect(sdk.rpcCall).toHaveBeenCalledWith('setResolved',{threadId:'thr_child',resolved:false});
+    await waitFor(()=>expect(threadMenu.result.current.thr_child?.resolved).toBe(false));
+    expect(sdk.rpcCall).toHaveBeenCalledWith('setResolved',{threadId:'thr_child',resolved:false,projectId:'proj_a'});
   });
   it('fix5 batches an overlapping mounted union at the 200-id RPC boundary',async()=>{
     const ids=Array.from({length:205},(_,i)=>`thr_test${i}`);
     sdk.sidebar={status:'ready',threads:[row('thr_root',null),...ids.map(id=>row(id,'thr_root'))]};
     sdk.rpcCall.mockImplementation(async(method:string,input:any)=>method==='project' ? state : {gates:Object.fromEntries(input.threadIds.map((id:string)=>[id,gate(id)])),errors:[]});
-    const header=renderHook(()=>action.useData({threadIds:ids}));
+    const threadMenu=renderHook(()=>menu.useData({threadIds:ids}));
     const context=renderHook(()=>menu.useData({threadIds:ids.slice(100)}));
-    await waitFor(()=>expect(Object.keys(header.result.current)).toHaveLength(205));
+    await waitFor(()=>expect(Object.keys(threadMenu.result.current)).toHaveLength(205));
     await waitFor(()=>expect(Object.keys(context.result.current)).toHaveLength(105));
     const calls=sdk.rpcCall.mock.calls.filter(([m])=>m==='taskGates');
     expect(calls.map(([,input])=>input.threadIds.length)).toEqual([200,5]);
@@ -212,7 +291,7 @@ describe('batched native header actions', () => {
       if(method==='setResolved'){resolved=input.resolved;return gate('thr_child',resolved);}
       return {gates:{thr_child:gate('thr_child',resolved)},errors:[]};
     });
-    const view=renderHook(()=>action.useData({threadIds:['thr_child']}));
+    const view=renderHook(()=>menu.useData({threadIds:['thr_child']}));
     await settle(()=>expect(view.result.current.thr_child?.resolved).toBe(false));
     const oldRun=view.result.current.thr_child.run;
     sdk.sidebar={...sdk.sidebar,threads:sdk.sidebar.threads.map((r:any)=>r.id==='thr_child'?{...r,status:'active'}:r)};
@@ -231,7 +310,7 @@ describe('batched native header actions', () => {
     await settle(()=>expect(gateReadsAfterWrite()).toBeGreaterThan(0));
     await act(async()=>{await vi.advanceTimersByTimeAsync(20);});
     act(()=>oldRun());
-    await settle(()=>expect(sdk.rpcCall).toHaveBeenCalledWith('setResolved',{threadId:'thr_child',resolved:false}));
+    await settle(()=>expect(sdk.rpcCall).toHaveBeenCalledWith('setResolved',{threadId:'thr_child',resolved:false,projectId:'proj_a'}));
     } finally {vi.useRealTimers();}
   });
   it('toggles an old host callback from the written mark before the gate re-read lands',async()=>{
@@ -244,7 +323,7 @@ describe('batched native header actions', () => {
       if(holdGates)await new Promise<void>(resolve=>held.push(resolve));
       return {gates:{thr_child:gate('thr_child',resolved)},errors:[]};
     });
-    const view=renderHook(()=>action.useData({threadIds:['thr_child']}));
+    const view=renderHook(()=>menu.useData({threadIds:['thr_child']}));
     await waitFor(()=>expect(view.result.current.thr_child?.resolved).toBe(false));
     const oldRun=view.result.current.thr_child.run;
     act(()=>oldRun());
@@ -270,7 +349,7 @@ describe('batched native header actions', () => {
       return {gates:{thr_child:gate('thr_child',seen)},errors:[]};
     });
     const targets=()=>sdk.rpcCall.mock.calls.filter(([method])=>method==='setResolved').map(([,input])=>input.resolved);
-    const view=renderHook(()=>action.useData({threadIds:['thr_child']}));
+    const view=renderHook(()=>menu.useData({threadIds:['thr_child']}));
     await waitFor(()=>expect(view.result.current.thr_child?.resolved).toBe(false));
     act(()=>view.result.current.thr_child.run());
     await waitFor(()=>expect(view.result.current.thr_child?.resolved).toBe(true));
@@ -296,14 +375,15 @@ describe('batched native header actions', () => {
     setFlagsFromString('--expose-gc');
     const gc=runInNewContext('gc') as ()=>void;
     let previous:WeakRef<object> | undefined;
-    const view=renderHook(()=>action.useData({threadIds:['thr_child']}));
-    await waitFor(()=>expect(view.result.current.thr_child?.kind).toBe('child'));
+    const view=renderHook(()=>menu.useData({threadIds:['thr_child']}));
+    await waitFor(()=>expect(view.result.current.thr_child?.blocked).toBeNull());
     // Leave several React alternates behind; only the final callback is host-owned.
     for(let i=0;i<8;i++) {
-      sdk.sidebar={...sdk.sidebar,threads:[row('thr_root',null),row('thr_child','thr_root'),...Array.from({length:i+1},(_,j)=>row(`thr_extra${j}`,'thr_root','idle',true))]};
+      const pending=i%2===0;
+      sdk.sidebar={...sdk.sidebar,threads:[row('thr_root',null),row('thr_child','thr_root','idle',pending)]};
       if(i===2) previous=new WeakRef(sdk.sidebar.threads);
       view.rerender();
-      await waitFor(()=>expect(view.result.current.thr_child?.count).toBe(i+1));
+      await waitFor(()=>expect(view.result.current.thr_child?.blocked).toBe(pending?'pending':null));
       await act(async()=>{await new Promise(resolve=>setTimeout(resolve,30));});
     }
     const retainedRun=view.result.current.thr_child.run;
@@ -312,7 +392,7 @@ describe('batched native header actions', () => {
     gc();gc();
     expect(previous!.deref()).toBeUndefined();
     act(()=>retainedRun());
-    await waitFor(()=>expect(sdk.rpcCall).toHaveBeenCalledWith('setResolved',{threadId:'thr_child',resolved:true}));
+    await waitFor(()=>expect(sdk.rpcCall).toHaveBeenCalledWith('setResolved',{threadId:'thr_child',resolved:true,projectId:'proj_a'}));
   });
   it('opens the coordinator tab and measures two header reads',async()=>{
     const view=renderHook(()=>useThreadsHeader('thr_root','proj_a'));
@@ -408,47 +488,46 @@ describe('batched native header actions', () => {
     else {await waitFor(()=>expect(sdk.toThread).toHaveBeenCalledWith('thr_root',{split:false}));expect(sdk.openTab).not.toHaveBeenCalled();expect(focus).not.toHaveBeenCalled();}
     focus.mockRestore();
   });
-  it('shows the configured coordinator when its metadata label is missing',async()=>{
+  it('uses configured coordinator identity instead of thread metadata for menu eligibility',async()=>{
     metadata.mockResolvedValue({threads:[{threadId:'thr_root',metadata:{}},{threadId:'thr_plain',metadata:{coordinator:true}}]});
-    sdk.rpcCall.mockImplementation(async(method:string)=>method==='project' ? {id:'proj_a',enabled:true,coordinatorId:'thr_root',coordinatorStatus:'ready'} : {gates:{},errors:[]});
-    const view=renderHook(()=>action.useData({threadIds:['thr_root','thr_plain']}));
-    await waitFor(()=>expect(view.result.current.thr_root).toMatchObject({kind:'coordinator',count:1}));
-    expect(item('thr_root',view.result.current)).toBeNull();
-    expect(item('thr_plain',view.result.current)).toBeNull();
+    sdk.rpcCall.mockImplementation(async(method:string)=>method==='project' ? state : {
+      gates:{thr_root:{...gate('thr_root'),coordinatorId:''},thr_plain:{...gate('thr_plain'),coordinatorId:''}},errors:[],
+    });
+    const view=renderHook(()=>menu.useData({threadIds:['thr_root','thr_plain']}));
+    await waitFor(()=>expect(menuItem('thr_plain',view.result.current)?.label).toBe('Resolve'));
+    expect(menuItem('thr_root',view.result.current)).toBeNull();
     expect(metadata).not.toHaveBeenCalled();
   });
-  it.each(['missing','unavailable','failed'])("hides coordinator controls when project state is %s",async status=>{
+  it.each(['missing','unavailable','failed'])("hides managed child actions when project state is %s",async status=>{
     sdk.rpcCall.mockImplementation(async method=>{
       if(method==='project') { if(status==='failed') throw Error('network'); return {...state,coordinatorStatus:status}; }
-      return {gates:{},errors:[]};
+      return {gates:{thr_child:gate('thr_child'),thr_plain:{...gate('thr_plain'),coordinatorId:''}},errors:[]};
     });
-    const view=renderHook(()=>action.useData({threadIds:['thr_root']}));
-    await waitFor(()=>expect(sdk.rpcCall.mock.calls.some(([method])=>method==='taskGates')).toBe(true));
-    expect(item('thr_root',view.result.current)).toBeNull();
+    const view=renderHook(()=>menu.useData({threadIds:['thr_child','thr_plain']}));
+    await waitFor(()=>expect(menuItem('thr_plain',view.result.current)?.label).toBe('Resolve'));
+    expect(menuItem('thr_child',view.result.current)).toBeNull();
   });
-  it('returns coordinator count, child verbs and no action for unmanaged threads',async()=>{
-    const view=renderHook(()=>action.useData({threadIds:['thr_root','thr_child','thr_pending','thr_plain']}));
-    await waitFor(()=>expect(item('thr_child',view.result.current)?.label).toBe('Mark resolved'));
-    expect(item('thr_root',view.result.current)).toBeNull();
-    expect(item('thr_pending',view.result.current)).toMatchObject({label:'Reopen',disabled:false});
-    expect(item('thr_plain',view.result.current)).toBeNull();
-    act(()=>item('thr_child',view.result.current).run());
-    await waitFor(()=>expect(sdk.rpcCall).toHaveBeenCalledWith('setResolved',{threadId:'thr_child',resolved:true}));
+  it('offers child verbs and hides the action for coordinators and unmanaged threads',async()=>{
+    const view=renderHook(()=>menu.useData({threadIds:['thr_root','thr_child','thr_pending','thr_plain']}));
+    await waitFor(()=>expect(menuItem('thr_child',view.result.current)?.label).toBe('Resolve'));
+    expect(menuItem('thr_root',view.result.current)).toBeNull();
+    expect(menuItem('thr_pending',view.result.current)).toMatchObject({label:'Reopen',disabled:false});
+    expect(menuItem('thr_plain',view.result.current)).toBeNull();
+    act(()=>menuItem('thr_child',view.result.current).run());
+    await waitFor(()=>expect(sdk.rpcCall).toHaveBeenCalledWith('setResolved',{threadId:'thr_child',resolved:true,projectId:'proj_a'}));
   });
-  const menuItem=(id:string,data:any,archivedAt:number|null=null)=>menu.item({thread:{id,archivedAt},data});
   it('serves managed children and plain chats in the menu, with a reason while blocked',async()=>{
     sdk.rpcCall.mockImplementation(async(method:string)=>method==='project'?state:{gates:{thr_child:gate('thr_child'),thr_pending:{...gate('thr_pending'),pending:true},thr_plain:{threadId:'thr_plain',projectId:'proj_a',coordinatorId:'',resolved:false,pending:false}},errors:[]});
-    const view=renderHook(()=>action.useData({threadIds:['thr_root','thr_child','thr_pending','thr_plain']}));
+    const view=renderHook(()=>menu.useData({threadIds:['thr_root','thr_child','thr_pending','thr_plain']}));
     await waitFor(()=>expect(menuItem('thr_child',view.result.current)?.label).toBe('Resolve'));
     expect(menuItem('thr_plain',view.result.current)).toMatchObject({label:'Resolve',disabled:false});
     expect(menuItem('thr_pending',view.result.current)).toMatchObject({label:'Resolve',disabled:true,detail:'Answer the pending request first'});
     expect(menuItem('thr_root',view.result.current)).toBeNull();
     expect(menuItem('thr_child',view.result.current,5)).toBeNull();
-    expect(item('thr_child',view.result.current)?.label).toBe('Mark resolved');
   });
   it('keeps Resolve visible but disabled while running, and Reopen available',async()=>{
     sdk.sidebar={...sdk.sidebar,threads:sdk.sidebar.threads.map((r:any)=>r.id==='thr_child'?{...r,status:'active'}:r)};
-    const view=renderHook(()=>action.useData({threadIds:['thr_child']}));
+    const view=renderHook(()=>menu.useData({threadIds:['thr_child']}));
     await waitFor(()=>expect(menuItem('thr_child',view.result.current)).toMatchObject({label:'Resolve',disabled:true,detail:'Finish current work first'}));
     sdk.rpcCall.mockImplementation(async(method:string)=>method==='project'?state:{gates:{thr_child:gate('thr_child',true)},errors:[]});
     sdk.sidebar={...sdk.sidebar,threads:sdk.sidebar.threads.map((r:any)=>({...r}))};
@@ -460,7 +539,7 @@ describe('batched native header actions', () => {
   });
   it('blocks Resolve with its reason while a descendant works, as the server refuses it', async () => {
     sdk.sidebar={...sdk.sidebar,threads:[...sdk.sidebar.threads,row('thr_grand','thr_child','active')]};
-    const view=renderHook(()=>action.useData({threadIds:['thr_child']}));
+    const view=renderHook(()=>menu.useData({threadIds:['thr_child']}));
     await waitFor(()=>expect(menuItem('thr_child',view.result.current)).toMatchObject({label:'Resolve',disabled:true,detail:'Finish current work first'}));
     sdk.sidebar={...sdk.sidebar,threads:sdk.sidebar.threads.map((r:any)=>r.id==='thr_grand'?{...r,status:'idle',hasPendingInteraction:true}:r)};
     view.rerender();
@@ -468,7 +547,7 @@ describe('batched native header actions', () => {
   });
   it('shows the refusal text of a failed write as the reason', async () => {
     sdk.rpcCall.mockImplementation(async(method:string)=>{if(method==='project')return state;if(method==='setResolved')throw Error('Finish current work or answer the request before resolving.');return {gates:{thr_child:gate('thr_child')},errors:[]};});
-    const view=renderHook(()=>action.useData({threadIds:['thr_child']}));
+    const view=renderHook(()=>menu.useData({threadIds:['thr_child']}));
     await waitFor(()=>expect(menuItem('thr_child',view.result.current)?.label).toBe('Resolve'));
     act(()=>menuItem('thr_child',view.result.current).run());
     await waitFor(()=>expect(menuItem('thr_child',view.result.current)).toMatchObject({label:'Retry',detail:'Finish current work or answer the request before resolving.'}));
@@ -478,18 +557,18 @@ describe('batched native header actions', () => {
     const command=register.mock.calls[0]![0];
     expect(command).toMatchObject({id:'resolve-thread',title:'Resolve or reopen this task',defaultShortcut:{key:'d',mod:true,shift:true}});
     expect(command.isAvailable({threadId:'thr_child'})).toBe(false);
-    const view=renderHook(()=>action.useData({threadIds:['thr_child','thr_pending']}));
+    const view=renderHook(()=>menu.useData({threadIds:['thr_child','thr_pending']}));
     await waitFor(()=>expect(command.isAvailable({threadId:'thr_child'})).toBe(true));
     expect(command.isAvailable({threadId:null})).toBe(false);
     act(()=>{command.run({threadId:'thr_child'});});
-    await waitFor(()=>expect(sdk.rpcCall).toHaveBeenCalledWith('setResolved',{threadId:'thr_child',resolved:true}));
+    await waitFor(()=>expect(sdk.rpcCall).toHaveBeenCalledWith('setResolved',{threadId:'thr_child',resolved:true,projectId:'proj_a'}));
     view.unmount();
   });
   it('does not offer the command for a running thread',async()=>{
     sdk.sidebar={...sdk.sidebar,threads:sdk.sidebar.threads.map((r:any)=>r.id==='thr_child'?{...r,status:'active'}:r)};
     const register=vi.fn(); registerResolveCommand({commands:{register}} as any);
     const command=register.mock.calls[0]![0];
-    renderHook(()=>action.useData({threadIds:['thr_child']}));
+    renderHook(()=>menu.useData({threadIds:['thr_child']}));
     await waitFor(()=>expect(sdk.rpcCall.mock.calls.some(([m])=>m==='taskGates')).toBe(true));
     await act(async()=>{await Promise.resolve();});
     expect(command.isAvailable({threadId:'thr_child'})).toBe(false);
@@ -497,19 +576,19 @@ describe('batched native header actions', () => {
   it('disables an in-flight write and shows the acknowledged state',async()=>{
     let finish:(value:any)=>void = ()=>{};
     sdk.rpcCall.mockImplementation(async(method:string)=> method==='project' ? state : method==='setResolved' ? new Promise(resolve=>{finish=resolve;}) : {gates:{thr_child:gate('thr_child')},errors:[]});
-    const view=renderHook(()=>action.useData({threadIds:['thr_child']}));
-    await waitFor(()=>expect(item('thr_child',view.result.current)?.label).toBe('Mark resolved'));
-    const original=item('thr_child',view.result.current);
+    const view=renderHook(()=>menu.useData({threadIds:['thr_child']}));
+    await waitFor(()=>expect(menuItem('thr_child',view.result.current)?.label).toBe('Resolve'));
+    const original=menuItem('thr_child',view.result.current);
     act(()=>{original.run();original.run();});
-    expect(item('thr_child',view.result.current).disabled).toBe(true);
+    expect(menuItem('thr_child',view.result.current).disabled).toBe(true);
     expect(sdk.rpcCall.mock.calls.filter(([method])=>method==='setResolved')).toHaveLength(1);
     sdk.rpcCall.mockImplementation(async(method:string)=> method==='project' ? state : method==='taskGates' ? {gates:{thr_child:gate('thr_child',true)},errors:[]} : gate('thr_child',true));
     await act(async()=>finish(gate('thr_child',true)));
-    await waitFor(()=>expect(item('thr_child',view.result.current)?.label).toBe('Reopen'));
+    await waitFor(()=>expect(menuItem('thr_child',view.result.current)?.label).toBe('Reopen'));
   });
-  it('counts batches on open, idle and state events without per-header probes',async()=>{
-    const view=renderHook(()=>action.useData({threadIds:['thr_root','thr_child','thr_pending','thr_plain']}));
-    await waitFor(()=>expect(item('thr_child',view.result.current)).not.toBeNull());
+  it('counts batches on open, idle and state events without per-thread probes',async()=>{
+    const view=renderHook(()=>menu.useData({threadIds:['thr_root','thr_child','thr_pending','thr_plain']}));
+    await waitFor(()=>expect(menuItem('thr_child',view.result.current)).not.toBeNull());
     expect(sdk.rpcCall.mock.calls.filter(([method])=>method==='project')).toHaveLength(1);
     expect(probe).not.toHaveBeenCalled();
     expect(sdk.rpcCall.mock.calls.filter(([method])=>method==='taskGates')).toHaveLength(1);
@@ -524,31 +603,31 @@ describe('batched native header actions', () => {
     expect(sdk.rpcCall.mock.calls.filter(([method])=>method==='taskGate')).toHaveLength(0);
   });
   it('ignores equal sidebar snapshots and refreshes once for a status change',async()=>{
-    const view=renderHook(()=>action.useData({threadIds:['thr_child']}));
-    await waitFor(()=>expect(item('thr_child',view.result.current)?.label).toBe('Mark resolved'));
+    const view=renderHook(()=>menu.useData({threadIds:['thr_child']}));
+    await waitFor(()=>expect(menuItem('thr_child',view.result.current)?.label).toBe('Resolve'));
     sdk.sidebar={...sdk.sidebar,threads:sdk.sidebar.threads.map((r:any)=>({...r}))};
     view.rerender();
     expect(sdk.rpcCall.mock.calls.filter(([method])=>method==='project')).toHaveLength(1);
     expect(sdk.rpcCall.mock.calls.filter(([method])=>method==='taskGates')).toHaveLength(1);
     sdk.sidebar={...sdk.sidebar,threads:sdk.sidebar.threads.map((r:any)=>r.id==='thr_child'?{...r,status:'active'}:r)};
     view.rerender();
-    await waitFor(()=>expect(item('thr_child',view.result.current)?.disabled).toBe(true));
+    await waitFor(()=>expect(menuItem('thr_child',view.result.current)?.disabled).toBe(true));
     expect(sdk.rpcCall.mock.calls.filter(([method])=>method==='project')).toHaveLength(2);
     expect(sdk.rpcCall.mock.calls.filter(([method])=>method==='taskGates')).toHaveLength(2);
   });
   it('shows a retry for unverified marks and hides a stale project gate',async()=>{
     sdk.rpcCall.mockImplementation(async method=>method==='project' ? state : {gates:{thr_child:{...gate('thr_child'),projectId:'proj_stale'}},errors:['thr_pending']});
-    const view=renderHook(()=>action.useData({threadIds:['thr_child','thr_pending']}));
-    await waitFor(()=>expect(item('thr_pending',view.result.current)?.label).toBe('Retry'));
-    expect(item('thr_child',view.result.current)).toBeNull();
+    const view=renderHook(()=>menu.useData({threadIds:['thr_child','thr_pending']}));
+    await waitFor(()=>expect(menuItem('thr_pending',view.result.current)?.label).toBe('Retry'));
+    expect(menuItem('thr_child',view.result.current)).toBeNull();
   });
   it('shows failure in the label and retries the write',async()=>{
     sdk.rpcCall.mockImplementation(async(method:string)=>{if(method==='project')return state;if(method==='setResolved')throw Error('failed');return {gates:{thr_child:gate('thr_child')},errors:[]};});
-    const view=renderHook(()=>action.useData({threadIds:['thr_child']}));
-    await waitFor(()=>expect(item('thr_child',view.result.current)?.label).toBe('Mark resolved'));
-    act(()=>item('thr_child',view.result.current).run());
-    await waitFor(()=>expect(item('thr_child',view.result.current)?.label).toBe('Retry'));
-    act(()=>item('thr_child',view.result.current).run());
+    const view=renderHook(()=>menu.useData({threadIds:['thr_child']}));
+    await waitFor(()=>expect(menuItem('thr_child',view.result.current)?.label).toBe('Resolve'));
+    act(()=>menuItem('thr_child',view.result.current).run());
+    await waitFor(()=>expect(menuItem('thr_child',view.result.current)?.label).toBe('Retry'));
+    act(()=>menuItem('thr_child',view.result.current).run());
     await waitFor(()=>expect(sdk.rpcCall.mock.calls.filter(([method])=>method==='setResolved')).toHaveLength(2));
   });
 });

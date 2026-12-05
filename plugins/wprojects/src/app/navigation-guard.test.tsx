@@ -2,7 +2,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 
-const calls = vi.hoisted(() => ({ route: vi.fn(), newChat: vi.fn(), thread:vi.fn(), nativeProject:vi.fn(), warmProject:vi.fn(), nativePlain:vi.fn(), rename:vi.fn(async()=>{}), openList: vi.fn(), rpc: vi.fn(async()=>({})), projects: null as any, rootChats: [] as {id: string; title: string}[], sidebarChatRows:[] as any[],sidebarChecking:false, listRows:[] as any[], listArgs:vi.fn(), rowAffordances:false, archiveState:null as any, chatMarks:{} as Record<string,number|null>, chatMarksReady:true, projectSignalStatus:'ready' as 'ready'|'loading'|'error', projectSignalState:{enabled:true,outcomes:{}} as any, rosterDown:false,rosterError:'',listError:'' }));
+const calls = vi.hoisted(() => ({ route: vi.fn(), newChat: vi.fn(), thread:vi.fn(), nativeProject:vi.fn(), warmProject:vi.fn(), nativePlain:vi.fn(), rename:vi.fn(async()=>{}), openList: vi.fn(), rpc: vi.fn(async()=>({})), projects: null as any, rootChats: [] as {id: string; title: string}[], sidebarChatRows:[] as any[],sidebarChecking:false, listRows:[] as any[], listArgs:vi.fn(), rowAffordances:false, archiveState:null as any, chatMarks:{} as Record<string,number|null>, chatMarksReady:true, endingRead:{data:{},status:'ready'} as any, listUpdating:false, projectSignalStatus:'ready' as 'ready'|'loading'|'error', projectSignalState:{enabled:true,outcomes:{}} as any, rosterDown:false,rosterError:'',listError:'' }));
 vi.mock('../bb-adapter-app', () => ({
   ModelsLink:({children}:any)=><a href="/settings/plugins/models">{children}</a>,
   appAdapter: {useOpenThread:()=>vi.fn(),useResolved:()=>({status:'ready',marks:Object.fromEntries(Object.keys(calls.chatMarks).map(id=>[id,true]))}),UrlLink:({children,...props}:any)=><a {...props}>{children}</a>,useProjectThreads:()=>({status:'ready',threads:[]})},
@@ -10,6 +10,7 @@ vi.mock('../bb-adapter-app', () => ({
   useChatMarks: () => ({marks:calls.chatMarks,ready:calls.chatMarksReady,error:false,refresh:async()=>{}}),
   useShellNavigation: () => calls,
   useNativeChatOpen: () => ({project:(...args:any[])=>guardNavigation(()=>calls.nativeProject(...args as [])),plain:calls.nativePlain,legacyRoot:calls.nativePlain,warmProject:calls.warmProject}),
+  useCurrentEndings:()=>calls.endingRead,
   useShellData: (method: string, input: {kind?: string}) => ({
     data: method === 'roster' && calls.rosterDown ? undefined : method === 'roster' ? calls.projects ?? { projects: [{id:'proj_other',name:'Other project',enabled:true,coordinatorId:'thr_other',coordinatorStatus:'ready',presentation:{icon:'Folder',color:'stone'}}], preferences: {pinned:[],order:[]} } :
       method === 'project' ? {id:'proj_current',name:'Current project',enabled:true,coordinatorStatus:'ready',coordinatorId:'thr_current',presentation:{icon:'Folder',color:'stone'}} :
@@ -20,7 +21,7 @@ vi.mock('../bb-adapter-app', () => ({
   }),
   useShellRpc: () => calls.rpc, useShellHost:()=>({rename:calls.rename,hosts:async()=>[{id:'host_test',name:'Test host'}]}), useRootChats: () => ({status:'ready',threads:calls.rootChats}), useNavTaskOpen:()=>({openList:calls.openList}),
   useSidebarChats: () => ({status:'ready',rows:calls.sidebarChatRows.length?calls.sidebarChatRows:calls.listRows,coordinatorIds:[],checking:calls.sidebarChecking,error:false,retry:vi.fn()}),
-  useListThreads: (includeArchived=false) => (calls.listArgs(includeArchived),{status:calls.listError?'error':'ready',error:calls.listError,rows:calls.listRows,archived:calls.archiveState}),
+  useListThreads: (includeArchived=false) => (calls.listArgs(includeArchived),{status:calls.listError?'error':calls.listUpdating?'loading':'ready',updating:calls.listUpdating,error:calls.listError,rows:calls.listRows,canUnarchive:()=>!calls.listUpdating&&!calls.listError,archived:calls.archiveState}),
   useListRowAffordances: () => ({hasDraft:calls.rowAffordances,inSplit:calls.rowAffordances,splitProps:{}}),
   ProjectIcon: () => null, ShellIcon: () => null, CoordinatorNotifications:()=>null, ThreadRowMenu:({threadId,children}:{threadId:string;children:unknown})=><div data-testid="row-menu" data-thread-id={threadId}>{children as never}</div>, SidebarChatStatus:()=> <span data-testid="chat-status"/>,
   GoalMarkdown: ({content}:{content:string}) => <div>{content}</div>,
@@ -87,7 +88,7 @@ HTMLElement.prototype.showPopover = function () {};
 HTMLElement.prototype.hidePopover = function () {};
 HTMLDialogElement.prototype.showModal = function () { this.setAttribute('open', ''); };
 HTMLDialogElement.prototype.close = function () { this.removeAttribute('open'); };
-afterEach(() => { cleanup(); window.localStorage.clear(); window.sessionStorage.clear(); calls.projects=null; calls.sidebarChatRows=[];calls.sidebarChecking=false;calls.rootChats=[]; calls.listRows=[]; calls.listRows=[]; calls.rowAffordances=false; calls.archiveState=null; calls.chatMarks={}; calls.chatMarksReady=true; calls.rosterDown=false;calls.rosterError='';calls.listError=''; calls.projectSignalStatus='ready'; vi.clearAllMocks(); });
+afterEach(() => { cleanup(); window.localStorage.clear(); window.sessionStorage.clear(); calls.projects=null; calls.sidebarChatRows=[];calls.sidebarChecking=false;calls.rootChats=[]; calls.listRows=[]; calls.listRows=[]; calls.rowAffordances=false; calls.archiveState=null; calls.chatMarks={}; calls.chatMarksReady=true; calls.rosterDown=false;calls.rosterError='';calls.listError=''; calls.projectSignalStatus='ready'; calls.endingRead={data:{},status:'ready'}; calls.listUpdating=false; vi.clearAllMocks(); });
 it('lists root chats across projects while excluding coordinators',()=>{
   calls.projects={projects:[{id:'proj_one',name:'Enabled',enabled:true,coordinatorId:'thr_coord',coordinatorStatus:'ready',presentation:{icon:'Folder',color:'stone'}},{id:'proj_two',name:'Other',enabled:false,coordinatorId:null,coordinatorStatus:'none',presentation:{icon:'Folder',color:'stone'}}],preferences:{version:0,pinned:[],order:[]}};
   calls.listRows=[{projectId:'proj_one',hidden:false,archived:false,thread:{id:'thr_coord',title:'Project chat',parentId:null}},{projectId:'proj_one',hidden:false,archived:false,thread:{id:'thr_chat',title:'Enabled chat',parentId:null}},{projectId:'proj_two',hidden:false,archived:false,thread:{id:'thr_other',title:'Other chat',parentId:null}}];
@@ -247,7 +248,7 @@ it('marks Project chat active on the selected project row', () => {
 it('keeps Chats creation available when there are no root chats', () => {
   render(<ProjectsThreadList activeThreadId={null} activeProjectId="proj_current" onNavigate={onNavigate}/>);
   expect(screen.getByRole('button',{name:'Chats'})).toBeTruthy();
-  expect(screen.getByRole('button',{name:'New chat'})).toBeTruthy();
+  expect(screen.queryByRole('button',{name:'New thread'})).toBeNull();
 });
 it('does not offer project reordering in the menu', () => {
   render(<ProjectsThreadList activeThreadId={null} activeProjectId={null} onNavigate={onNavigate}/>);
@@ -481,11 +482,9 @@ it('closes the host drawer after opening project settings',async()=>{
   expect(calls.route).toHaveBeenCalledWith('p/proj_one/context/instructions');
   expect(closed).toHaveBeenCalledOnce();
 });
-it('closes the host drawer after opening new chat',async()=>{
-  const {ProjectsThreadList}=await import('./Shell');calls.projects={projects:[],preferences:{pinned:[],order:[]}};
-  const closed=vi.fn();render(<ProjectsThreadList activeThreadId={null} activeProjectId={null} onNavigate={closed}/>);
-  fireEvent.click(screen.getByRole('button',{name:'New chat'}));
-  expect(calls.newChat).toHaveBeenCalledOnce();expect(closed).toHaveBeenCalledOnce();
+it('leaves the native New thread action above the registered list',()=>{
+  render(<><button>New thread</button><ProjectsThreadList activeThreadId={null} activeProjectId={null} onNavigate={()=>{}}/></>);
+  expect(screen.getAllByRole('button',{name:'New thread'})).toHaveLength(1);
 });
 it('reveals long chat lists in bounded batches',async()=>{
   const {ProjectsThreadList}=await import('./Shell');calls.projects={projects:[],preferences:{pinned:[],order:[]}};
@@ -525,17 +524,17 @@ it('collapses the expanded project list after successful native project opening'
   fireEvent.click(screen.getByRole('button',{name:'Project 0'}));expect(screen.queryByRole('button',{name:'Project 6'})).toBeNull();
 });
 
-it('waits for draft discard before opening new chat and closing the host drawer', () => {
+it('waits for draft discard before opening project creation and closing the host drawer', () => {
   const closed=vi.fn();
   render(<><ProjectsThreadList activeThreadId={null} activeProjectId="proj_current" onNavigate={closed}/><ProjectContext projectId="proj_current" name="Current" initialTab="instructions" profiles={()=>null}/></>);
   fireEvent.change(screen.getByRole('textbox',{name:/^Instructions/}),{target:{value:'Unsaved draft'}});
-  fireEvent.click(screen.getByRole('button',{name:'New chat'}));
-  expect(calls.newChat).not.toHaveBeenCalled();expect(closed).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByRole('button',{name:'New project'}));
+  expect(calls.route).not.toHaveBeenCalled();expect(closed).not.toHaveBeenCalled();
   fireEvent.click(screen.getByRole('button',{name:'Keep editing'}));
-  expect(calls.newChat).not.toHaveBeenCalled();expect(closed).not.toHaveBeenCalled();
-  fireEvent.click(screen.getByRole('button',{name:'New chat'}));
+  expect(calls.route).not.toHaveBeenCalled();expect(closed).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByRole('button',{name:'New project'}));
   fireEvent.click(screen.getAllByRole('button',{name:'Discard'}).at(-1)!);
-  expect(calls.newChat).toHaveBeenCalledOnce();expect(closed).toHaveBeenCalledOnce();
+  expect(calls.route).toHaveBeenCalledWith('new');expect(closed).toHaveBeenCalledOnce();
 });
 
 it('unpins a project through the host list menu', async () => {
@@ -603,7 +602,7 @@ describe('chat time groups, resolve and archive (chat-resolve-auto-archive)',()=
     expect(screen.queryByRole('button',{name:'Fresh chat'})).toBeNull();
     expect(screen.getByRole('button',{name:'Old chat'})).toBeTruthy();
   });
-  it('a root chat shows the work of its unlisted subthreads, across projects and depth',()=>{
+  it('an idle root stays quiet while its unlisted descendant works',()=>{
     calls.projects={projects:[],preferences:{version:0,pinned:[],order:[]}};
     calls.listRows=[row('thr_parent','Parent chat',1000),row('thr_quiet','Quiet chat',1000),
       row('thr_child','Idle child',1000,{projectId:'proj_two',thread:{id:'thr_child',title:'Idle child',parentId:'thr_parent',status:'idle',updatedAt:Date.now()-1000}}),
@@ -611,12 +610,12 @@ describe('chat time groups, resolve and archive (chat-resolve-auto-archive)',()=
       row('thr_gone','Archived child',1000,{archived:true,thread:{id:'thr_gone',title:'Archived child',parentId:'thr_quiet',status:'active',updatedAt:Date.now()-1000}})];
     render(<ProjectsThreadList activeThreadId={null} activeProjectId={null} onNavigate={onNavigate}/>);
     const description=(name:string)=>document.getElementById(screen.getByRole('button',{name}).getAttribute('aria-describedby')!)!.textContent;
-    expect(description('Parent chat')).toMatch(/^In progress/);
+    expect(description('Parent chat')).toBe('');
     expect(description('Quiet chat')).not.toMatch(/In progress/);
     expect(screen.queryByRole('button',{name:'Working grandchild'})).toBeNull();
   });
   const prefs=(extra:object={})=>({projects:[],preferences:{version:0,pinned:[],order:[],...extra}});
-  it('lists resolved chats in one collapsed Resolved group, dimmed, newest resolved first, with the date',()=>{
+  it('lists resolved chats in one collapsed Resolved group, dimmed, newest resolved first, without a row timestamp',()=>{
     calls.projects=prefs();
     calls.listRows=[row('thr_live','Live chat',1000),row('thr_a','Done old',2000),row('thr_b','Done new',3000)];calls.chatMarks={thr_a:Date.UTC(2026,9,31,12),thr_b:Date.UTC(2026,10,1,12)};
     const {container}=render(<ProjectsThreadList activeThreadId={null} activeProjectId={null} onNavigate={onNavigate}/>);
@@ -630,7 +629,7 @@ describe('chat time groups, resolve and archive (chat-resolve-auto-archive)',()=
     expect(container.querySelectorAll('[data-group=resolved] .wp-resolved').length).toBe(2);
     const titles=Array.from(container.querySelectorAll('[data-group=resolved] .wp-chat-title')).map(n=>n.textContent);
     expect(titles).toEqual(['Done new','Done old']);
-    expect(container.querySelector('[data-group=resolved] .wp-chat-date')?.textContent).toBeTruthy();
+    expect(container.querySelector('[data-group=resolved] .wp-chat-date')).toBeNull();
     expect(window.localStorage.getItem('wprojects.sidebar.resolvedgroup.v1')).toBe('open');
   });
   it('places Resolved between Yesterday and This week and hides it when empty',()=>{
@@ -702,15 +701,15 @@ describe('chat time groups, resolve and archive (chat-resolve-auto-archive)',()=
       // What the owner sees: rows in the flow, the source gone, the slot where it will land.
       const shown=()=>Array.from(list().querySelectorAll(':scope>.wp-pin:not(.wp-pin-source),:scope>.wp-pin-slot')).map(n=>n.classList.contains('wp-pin-slot')?'SLOT':n.getAttribute('data-pin-key'));
       const plate=()=>list().querySelector<HTMLElement>('.wp-pin-plate')!;
-      /** Presses the handle at the row's middle and carries it past the 5 px threshold to `y`. */
-      const drag=(key:string,y:number)=>{
+      /** Presses the row at its middle and carries it past the 5 px threshold to `y`. */
+      const drag=(key:string,y:number,x=4)=>{
         const startY=TOP+order().indexOf(key)*STEP+16;
-        fireEvent.pointerDown(list().querySelector(`[data-pin-key="${key}"]>.wp-pin-handle`)!,{clientX:4,clientY:startY,pointerId:1,button:0});
-        fireEvent.pointerMove(list(),{clientX:4,clientY:startY+3,pointerId:1});
+        fireEvent.pointerDown(list().querySelector(`[data-pin-key="${key}"]`)!,{clientX:x,clientY:startY,pointerId:1,button:0});
+        fireEvent.pointerMove(list(),{clientX:x,clientY:startY+3,pointerId:1});
         expect(list().querySelector('.wp-pin-slot')).toBeNull();
-        fireEvent.pointerMove(list(),{clientX:4,clientY:startY+6,pointerId:1});
+        fireEvent.pointerMove(list(),{clientX:x,clientY:startY+6,pointerId:1});
         expect(shown()[order().indexOf(key)]).toBe('SLOT');
-        fireEvent.pointerMove(list(),{clientX:4,clientY:y,pointerId:1});
+        fireEvent.pointerMove(list(),{clientX:x,clientY:y,pointerId:1});
         flush();
       };
       const drop=(y:number,x=4)=>fireEvent.pointerUp(list(),{clientX:x,clientY:y,pointerId:1});
@@ -736,11 +735,11 @@ describe('chat time groups, resolve and archive (chat-resolve-auto-archive)',()=
       expect(pins.plate().style.display).toBe('');
       expect(JSON.parse(window.localStorage.getItem(KEY)!)).toEqual(result);
     });
-    it('takes a release in the handle gutter as a drop inside the list',()=>{
-      // The handle sits left of the list box; releasing where the press began must still commit.
+    it('takes a release at the row\'s left edge as a drop inside the list',()=>{
+      // A row pressed on its first pixel still has the whole list as its drop area.
       const pins=mount();
-      pins.drag(TWO,200);
-      pins.drop(200,-8);
+      pins.drag(TWO,200,0);
+      pins.drop(200,0);
       expect(pins.order()).toEqual([ONE,A,TWO,B]);
     });
     it('commits even when the browser drops pointer capture before pointerup',()=>{
@@ -796,7 +795,6 @@ describe('chat time groups, resolve and archive (chat-resolve-auto-archive)',()=
     });
     it('moves with Alt+Arrow from the row, keeps focus on it, and survives a remount',()=>{
       const pins=mount();
-      expect(screen.getByRole('button',{name:'Reorder Chat A'})).toBeTruthy();
       const chat=screen.getByRole('button',{name:'Chat A'});
       chat.focus();
       fireEvent.keyDown(chat,{key:'ArrowUp',altKey:true});
@@ -836,7 +834,7 @@ describe('chat time groups, resolve and archive (chat-resolve-auto-archive)',()=
     expect(screen.getByRole('button',{name:'Pinned, 1'}).getAttribute('aria-expanded')).toBe('false');
     expect(screen.getByRole('button',{name:'Today, 1'}).getAttribute('aria-expanded')).toBe('false');
     expect(screen.getByRole('button',{name:'New project'})).toBeTruthy();
-    expect(screen.getByRole('button',{name:'New chat'})).toBeTruthy();
+    expect(screen.queryByRole('button',{name:'New thread'})).toBeNull();
   });
   it('keeps a resolved chat that needs the owner in its date group',()=>{
     calls.projects=prefs();
@@ -891,37 +889,43 @@ describe('chat time groups, resolve and archive (chat-resolve-auto-archive)',()=
     expect(screen.getByRole('button',{name:'Resolved, 2'}).getAttribute('aria-expanded')).toBe('false');
     expect(layoutOf(container)).toEqual(['resolved:']);
   });
-  it('lists archived chats with resolved date and unarchives through setResolved',async()=>{
+  it('lists archived chats without a timestamp and unarchives through setResolved',async()=>{
  calls.archiveState={status:'ready',hasNextPage:false};
     calls.projects={projects:[],preferences:{version:0,pinned:[],order:[]}};
     calls.listRows=[row('thr_a','Live chat',1000),row('thr_z','Archived chat',5*DAY,{archived:true})];calls.chatMarks={thr_z:Date.UTC(2026,9,20)};
-    const {container}=render(<ProjectsThreadList activeThreadId={null} activeProjectId={null} onNavigate={onNavigate}/>);
+    const view=render(<ProjectsThreadList activeThreadId={null} activeProjectId={null} onNavigate={onNavigate}/>);
+    const {container}=view;
     fireEvent.click(screen.getByRole('button',{name:'Archived, 1'}));
-    expect(container.querySelector('[data-group=archived] .wp-chat-date')?.textContent).toBe('2w');
+    expect(container.querySelector('[data-group=archived] .wp-chat-date')).toBeNull();
+    calls.listUpdating=true;
+    const again=()=>view.rerender(<ProjectsThreadList activeThreadId={null} activeProjectId={null} onNavigate={onNavigate}/>);
+    again();
+    expect((screen.getByRole('button',{name:'Unarchive Archived chat'}) as HTMLButtonElement).disabled).toBe(true);
+    calls.listUpdating=false;again();
     fireEvent.click(screen.getByRole('button',{name:'Unarchive Archived chat'}));
-    await waitFor(()=>expect(calls.rpc).toHaveBeenCalledWith('setResolved',{threadId:'thr_z',resolved:false}));
+    await waitFor(()=>expect(calls.rpc).toHaveBeenCalledWith('setResolved',{threadId:'thr_z',resolved:false,projectId:'proj_one'}));
   });
 });
 
-it.each([false,true])('project pending input coexists with unread and clears only on the last answer (pinned=%s)',pinned=>{
+it.each([false,true])('project pending input takes the sole project cell and clears only on the last answer (pinned=%s)',pinned=>{
   calls.projects={projects:[{id:'proj_one',name:'Attention project',enabled:true,coordinatorId:'thr_coord',coordinatorStatus:'ready',presentation:{icon:'Folder',color:'stone'}}],preferences:{pinned:pinned?['proj_one']:[],order:[]}};
   const row=(id:string,projectId='proj_one',archived=false)=>({projectId,archived,unread:id==='thr_coord',thread:{id,title:id,parentId:id==='thr_coord'?null:'thr_coord',hasPendingInteraction:true,status:'active'}});
   calls.projectSignalState={enabled:true,agents:{needsYou:2},outcomes:{}};
   calls.listRows=[row('thr_coord'),row('child'),row('foreign','proj_else'),row('archived','proj_one',true)];
   const view=render(<ProjectsThreadList activeProjectId="proj_one" activeThreadId="thr_coord" onNavigate={onNavigate}/>);
   const card=()=>screen.getByText('Attention project').closest('.wp-project-link') as HTMLElement;
-  expect(within(card()).getByLabelText('Waiting for you')).toBeTruthy();
-  expect(within(card()).getByLabelText('Unread')).toBeTruthy();
-  expect(card().querySelector('.wp-sidebar-title .wp-unread-marker')).toBeTruthy();
+  expect(within(card()).getByLabelText('Needs you')).toBeTruthy();
+  expect(within(card()).queryByLabelText('Unread')).toBeNull();
+  expect(card().querySelector('.wp-sidebar-title .wp-unread-marker')).toBeNull();
   calls.listRows[0].thread.hasPendingInteraction=false;
   view.rerender(<ProjectsThreadList activeProjectId="proj_one" activeThreadId="thr_coord" onNavigate={onNavigate}/>);
-  expect(within(card()).getByLabelText('Waiting for you')).toBeTruthy();
+  expect(within(card()).getByLabelText('Needs you')).toBeTruthy();
   calls.listRows[1].thread.hasPendingInteraction=false;
   calls.projectSignalState={enabled:true,agents:{},outcomes:{}};
   calls.listRows[0].thread.status='idle';calls.listRows[1].thread.status='idle';
   view.rerender(<ProjectsThreadList activeProjectId="proj_one" activeThreadId="thr_coord" onNavigate={onNavigate}/>);
-  expect(within(card()).queryByLabelText('Waiting for you')).toBeNull();
-  expect(within(card()).getByLabelText('Unread')).toBeTruthy();
+  expect(within(card()).queryByLabelText('Needs you')).toBeNull();
+  expect(within(card()).queryByLabelText('Unread')).toBeNull();
   calls.listRows[0].unread=false;
   view.rerender(<ProjectsThreadList activeProjectId="proj_one" activeThreadId="thr_coord" onNavigate={onNavigate}/>);
   expect(within(card()).queryByLabelText('Unread')).toBeNull();
@@ -934,12 +938,12 @@ it('keeps a cold project signal neutral until task state arrives',()=>{
  const view=render(<ProjectsThreadList activeProjectId="proj_one" activeThreadId={null} onNavigate={onNavigate}/>);
  const project=()=>screen.getByText('Loading signals').closest('.wp-project-link') as HTMLElement;
  expect(project().querySelector('.wp-status-mark')).toBeNull();
- expect(within(project()).getByLabelText('Unread')).toBeTruthy();
+ expect(within(project()).queryByLabelText('Unread')).toBeNull();
  calls.projectSignalState={enabled:true,agents:{failed:1},outcomes:{task:{taskStatus:'blocked',taskManaged:true,ownerDirect:false}}};
  view.rerender(<ProjectsThreadList activeProjectId="proj_one" activeThreadId={null} onNavigate={onNavigate}/>);
- expect(within(project()).getByLabelText('Error')).toBeTruthy();
- expect(project().querySelector('.wp-project-signal-value')?.textContent).toBe('1');
- expect(project().querySelector('.wp-sidebar-title .wp-unread-marker')).toBeTruthy();
+ expect(within(project()).queryByLabelText('Needs you')).toBeNull();
+ expect(project().querySelector('.wp-project-signal-value')).toBeNull();
+ expect(project().querySelector('.wp-sidebar-title .wp-unread-marker')).toBeNull();
  calls.projectSignalState={enabled:true,outcomes:{}};
 });
 
@@ -1141,16 +1145,16 @@ it('reveals an overflowing tab inside its own navigation scroller in either dire
   expect(calls.route).not.toHaveBeenCalled();
 });
 
-it('keeps unread beside the chat title independently of right-side activity',async()=>{
+it('keeps unread title emphasis beside a single working mark',async()=>{
   const {ProjectsThreadList}=await import('./Shell');
   calls.projects={projects:[],preferences:{pinned:[],order:[]}};
   calls.listRows=[{projectId:'proj_one',hidden:false,archived:false,unread:true,thread:{id:'thr_plain',title:'Running unread',parentId:null,status:'active',updatedAt:Date.now()-120000,isUnread:true}}];
   render(<ProjectsThreadList activeThreadId={null} activeProjectId={null} onNavigate={()=>{}}/>);
   const row=screen.getByRole('button',{name:'Running unread'});
-  expect(row.querySelector('.wp-chat-date .wp-status-mark[data-state="working"]')).toBeTruthy();
-  expect(row.querySelector('.wp-chat-title .wp-unread-marker')).toBeTruthy();
+  expect(row.querySelector('.wp-signal-cell [data-mark="working"]')).toBeTruthy();
+  expect(row.querySelector('.wp-chat-title.wp-title-unread')).toBeTruthy();
   expect(row.querySelector('.wp-chat-status')?.childElementCount).toBe(0);
-  expect(row.querySelector('.wp-chat-date')?.getAttribute('title')).toContain(chatTimeTitle(calls.listRows[0].thread.updatedAt));
+  expect(row.querySelector('.wp-chat-date')).toBeNull();
   expect(row.firstElementChild?.className).toBe('wp-chat-status');
 });
 
@@ -1160,14 +1164,13 @@ it.each(['active','idle'] as const)('keeps custom appearance with the primary st
   calls.rowAffordances=true;
   calls.listRows=[{projectId:'proj_one',hidden:false,archived:false,unread:true,thread:{id:'thr_custom',title:'Custom unread',parentId:null,status,updatedAt:Date.now()-120000}}];
   render(<ProjectsThreadList activeThreadId={null} activeProjectId={null} onNavigate={()=>{}}/>);
-  const row=screen.getByRole('button',{name:'Custom unread',description:status==='active'?'In progress, Unread, Unsent draft, Open in split, 2m':'Unread, Unsent draft, Open in split, 2m'});
+  const row=screen.getByRole('button',{name:'Custom unread',description:status==='active'?'Working, Unread, Unsent draft, Open in split':'Unread, Unsent draft, Open in split'});
   expect(row.querySelector('.wp-chat-status [data-testid="custom-appearance"]')).toBeTruthy();
-  expect(row.querySelector('.wp-chat-title .wp-unread-marker')).toBeTruthy();
-  if(status==='active')expect(row.querySelector('.wp-chat-date .wp-status-mark')).toBeTruthy();
-  else expect(row.querySelector('.wp-chat-date')?.textContent).toBe('2m');
+  expect(row.querySelector('.wp-chat-title.wp-title-unread')).toBeTruthy();
+  expect(row.querySelector('.wp-signal-cell [data-mark]')?.getAttribute('data-mark')).toBe(status==='active'?'working':'unread');
 });
 
-it.each([false,true])('project unread follows only native current coordinator updates (pinned=%s)',pinned=>{
+it.each([false,true])('project attention stays empty through native unread changes (pinned=%s)',pinned=>{
   calls.projects={projects:[{id:'proj_one',name:'Unread project',enabled:true,coordinatorId:'thr_coord',coordinatorStatus:'ready',presentation:{icon:'Folder',color:'stone'}}],preferences:{pinned:pinned?['proj_one']:[],order:[]}};
   calls.listRows=[
     {projectId:'proj_one',unread:true,thread:{id:'thr_coord',title:'Coordinator',parentId:null}},
@@ -1178,23 +1181,23 @@ it.each([false,true])('project unread follows only native current coordinator up
   const view=render(<ProjectsThreadList activeProjectId="proj_one" activeThreadId="thr_coord" onNavigate={onNavigate}/>);
   const project=()=>screen.getByText('Unread project').closest('.wp-project-link') as HTMLElement;
   const unread=()=>project().querySelector('.wp-sidebar-title .wp-unread-marker');
-  expect(unread()).toBeTruthy();
+  expect(unread()).toBeNull();
   calls.listRows[0].unread=false;
   view.rerender(<ProjectsThreadList activeProjectId="proj_one" activeThreadId="thr_coord" onNavigate={onNavigate}/>);
   expect(unread()).toBeNull();
   expect(calls.listRows[1].unread).toBe(true);
-  expect(screen.getByRole('button',{name:'Independent chat'}).querySelector('.wp-unread-marker')).toBeTruthy();
-  expect(within(project()).getByLabelText('Waiting for you')).toBeTruthy();
-  expect(project().querySelector('.wp-project-signal-value')?.textContent).toBe('2');
+  expect(screen.getByRole('button',{name:'Independent chat'}).querySelector('[data-mark=unread]')).toBeTruthy();
+  expect(within(project()).queryByLabelText('Needs you')).toBeNull();
+  expect(project().querySelector('.wp-project-signal-value')).toBeNull();
   calls.listRows[0].unread=true;
   view.rerender(<ProjectsThreadList activeProjectId="proj_one" activeThreadId="thr_coord" onNavigate={onNavigate}/>);
-  expect(unread()).toBeTruthy();
+  expect(unread()).toBeNull();
   calls.projects.projects[0].coordinatorId='thr_new';
   view.rerender(<ProjectsThreadList activeProjectId="proj_one" activeThreadId={null} onNavigate={onNavigate}/>);
   expect(unread()).toBeNull();
   calls.listRows.push({projectId:'proj_one',unread:true,thread:{id:'thr_new',title:'New coordinator',parentId:null}});
   view.rerender(<ProjectsThreadList activeProjectId="proj_one" activeThreadId={null} onNavigate={onNavigate}/>);
-  expect(unread()).toBeTruthy();
+  expect(unread()).toBeNull();
   expect(calls.rpc).not.toHaveBeenCalled();
 });
 
@@ -1205,12 +1208,12 @@ it.each(['none','missing','unavailable'])('does not infer project unread from an
   expect(screen.getByText('Unknown project').closest('.wp-project-link')?.querySelector('.wp-unread-marker')).toBeNull();
 });
 
-it.each([false,true])('native coordinator unread is independent of resolution marks (marks ready=%s)',ready=>{
+it.each([false,true])('coordinator unread alone leaves the project cell empty (marks ready=%s)',ready=>{
   calls.projects={projects:[{id:'proj_one',name:'Native unread',enabled:true,coordinatorId:'thr_coord',coordinatorStatus:'ready',presentation:{icon:'Folder',color:'stone'}}],preferences:{pinned:[],order:[]}};
   calls.listRows=[{projectId:'proj_one',unread:true,thread:{id:'thr_coord',parentId:null}}];
   calls.chatMarksReady=ready;calls.chatMarks={thr_coord:1};
   render(<ProjectsThreadList activeProjectId={null} activeThreadId={null} onNavigate={onNavigate}/>);
-  expect(screen.getByText('Native unread').closest('.wp-project-link')?.querySelector('.wp-unread-marker')).toBeTruthy();
+  expect(screen.getByText('Native unread').closest('.wp-project-link')?.querySelector('[data-mark]')).toBeNull();
 });
 
 it('keeps known chat targets mounted while an unrelated project is checking',()=>{
@@ -1226,19 +1229,81 @@ it('keeps known chat targets mounted while an unrelated project is checking',()=
  calls.sidebarChecking=false;calls.sidebarChatRows=[];
 });
 
-it.each(['loading','error'] as const)('retains the managed sidebar count during %s, hides absent/disabled facts',async status=>{
+it.each(['loading','error'] as const)('keeps the project count absent throughout %s',async status=>{
  const {ProjectsThreadList}=await import('./Shell');
  calls.projects={projects:[{id:'proj_one',name:'Count project',enabled:true,coordinatorId:'thr_coord',coordinatorStatus:'ready',presentation:{icon:'Folder',color:'stone'}}],preferences:{pinned:[],order:[]}};
  calls.projectSignalState={enabled:true,agents:{working:3},outcomes:{}};
  const content=()=> <ProjectsThreadList activeProjectId="proj_one" activeThreadId={null} onNavigate={onNavigate}/>;
  const view=render(content());
  const signal=()=>screen.getByText('Count project').closest('.wp-project-link')!.querySelector('.wp-project-signal-value');
- expect(signal()?.textContent).toBe('3');
+ expect(signal()).toBeNull();
  calls.projectSignalStatus=status;view.rerender(content());
- expect(signal()?.textContent).toBe(status==='loading'?'3Updating':'3Last known');
- expect(signal()?.hasAttribute('data-wp-counts-stale')).toBe(true);
- expect(signal()?.getAttribute('title')).toBe(status==='loading'?'Updating task counts; showing last known counts.':'Task counts may be stale; refresh failed.');
+ expect(signal()).toBeNull();
  for(const state of [null,{enabled:false}, {enabled:true,outcomes:{}}]){
    calls.projectSignalState=state;view.rerender(content());expect(signal()).toBeNull();
  }
+});
+
+it('keeps the owner mark and keyboard focus throughout a failed refresh and a pending membership read',()=>{
+  calls.projects={projects:[{id:'proj_one',name:'Review project',enabled:true,coordinatorId:'coord',coordinatorStatus:'ready',presentation:{icon:'Folder',color:'stone'}}],preferences:{pinned:[],order:[]}};
+  const thread={id:'thr_request',title:'Permission request',parentId:null,status:'idle',latestAttentionAt:10};
+  calls.listRows=[{projectId:'proj_one',thread}];
+  const fact={kind:'request',attentionAt:10,messageAt:10};
+  calls.endingRead={status:'ready',data:{[thread.id]:fact}};
+  const panel=()=> <ProjectsThreadList activeProjectId="proj_one" activeThreadId={null} onNavigate={onNavigate}/>;
+  const view=render(panel());
+  const row=screen.getByRole('button',{name:thread.title});
+  const project=screen.getByText('Review project').closest('.wp-project-link')!;
+  row.focus();
+  calls.endingRead={status:'error',data:{[thread.id]:{...fact,lastKnown:true}}};
+  calls.listUpdating=true;
+  view.rerender(panel());
+  expect(screen.queryByText('Last known')).toBeNull();
+  expect(screen.getByText('Updating…')).toBeTruthy();
+  expect(row.closest('[data-stale="true"]')).toBeTruthy();
+  expect(row.querySelector('[data-mark="needsYou"]')).toBeTruthy();
+  expect(project.querySelector('[data-mark="needsYou"]')).toBeTruthy();
+  expect(document.activeElement).toBe(row);
+  calls.listUpdating=false;
+  view.rerender(panel());
+  expect(screen.getByText('Last known')).toBeTruthy();
+  expect(screen.queryByText('Updating…')).toBeNull();
+  expect(row.querySelector('[data-mark="needsYou"]')).toBeTruthy();
+  expect(document.activeElement).toBe(row);
+  calls.endingRead={status:'ready',data:{}};
+  view.rerender(panel());
+  expect(screen.queryByText('Last known')).toBeNull();
+  expect(row.querySelector('[data-mark]')).toBeNull();
+  expect(project.querySelector('[data-mark]')).toBeNull();
+});
+
+it.each([
+  ['unconfirmed','Continuation unconfirmed after restart','Check thread'],
+  ['exhausted','Paused after repeated attempts','Review thread'],
+] as const)('keeps %s audible and discoverable on a failed sidebar chat',(kind,reason,action)=>{
+  calls.listRows=[{projectId:'proj_current',hidden:false,archived:false,thread:{
+    id:'thr_collision',title:'Interrupted work',parentId:null,status:'error',latestAttentionAt:20,
+  }}];
+  calls.endingRead={status:'ready',data:{thr_collision:{kind,messageAt:19,attentionAt:20}}};
+  render(<ProjectsThreadList activeThreadId={null} activeProjectId={null} onNavigate={onNavigate}/>);
+  const chat=screen.getByRole('button',{name:'Interrupted work'});
+  const description=document.getElementById(chat.getAttribute('aria-describedby')!);
+  expect(description?.textContent).toBe('Failed, '+reason+', '+action);
+  expect(within(chat).getByRole('img',{name:'Failed'}).parentElement?.title).toBe(reason+' · '+action);
+  fireEvent.click(chat);
+  expect(calls.nativePlain).toHaveBeenCalledWith('thr_collision',false,onNavigate);
+});
+
+it('the sidebar retains the same-thread failure detail when an owner request takes priority',()=>{
+  calls.listRows=[{projectId:'proj_current',hidden:false,archived:false,thread:{
+    id:'thr_collision',title:'Review interrupted',parentId:null,status:'error',hasPendingInteraction:true,
+    indicator:'unread-error',indicatorLabel:'Provider stopped',latestAttentionAt:20,
+  }}];
+  calls.endingRead={status:'ready',data:{thr_collision:{kind:'unconfirmed',messageAt:19,attentionAt:20}}};
+  render(<ProjectsThreadList activeThreadId={null} activeProjectId={null} onNavigate={onNavigate}/>);
+  const chat=screen.getByRole('button',{name:'Review interrupted'});
+  const description=document.getElementById(chat.getAttribute('aria-describedby')!)!.textContent;
+  expect(description).toContain('Continuation unconfirmed after restart');
+  expect(description).toContain('Failed · Provider stopped');
+  expect(chat.querySelector('.wp-signal-cell')?.getAttribute('title')).toContain('Failed · Provider stopped');
 });

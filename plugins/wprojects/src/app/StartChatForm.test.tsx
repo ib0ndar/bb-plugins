@@ -6,7 +6,7 @@ import { StartChatForm } from "./ShellForms";
 const state = vi.hoisted(() => ({ rpc: undefined as unknown as ReturnType<typeof vi.fn> }));
 const catalog = [
   { id: "codex", available: true, state: "ready", permissionModes: ["accept-edits", "auto", "full"], models: [{ model: "gpt", defaultReasoningEffort: "low", supportedReasoningEfforts: [{ reasoningEffort: "low" }, { reasoningEffort: "high" }] }] },
-  { id: "acp-kira", available: true, state: "ready", permissionModes: ["accept-edits", "full"], permissionEnforcement: "agent-enforced", reasoningLevels: ["low", "medium", "high"],
+  { id: "acp-assistant", available: true, state: "ready", permissionModes: ["accept-edits", "full"], permissionEnforcement: "agent-enforced", reasoningLevels: ["low", "medium", "high"],
     models: [{ model: "opus", reasoningDiscovery: "unknown", defaultReasoningEffort: "medium", supportedReasoningEfforts: [] }, { model: "plain", defaultReasoningEffort: "", supportedReasoningEfforts: [] },
       { model: "flash", defaultReasoningEffort: "low", supportedReasoningEfforts: [{ reasoningEffort: "low" }, { reasoningEffort: "ultra" }] }] },
   { id: "acp-open", available: true, state: "ready", permissionModes: ["accept-edits", "full"], permissionEnforcement: "agent-enforced",
@@ -28,7 +28,7 @@ function open() {
 describe("Start Project chat on any provider (any-harness-coordinator D4)", () => {
   it("offers the ladder for an undiscovered ACP model and requires an explicit permission mode", async () => {
     const { pick, options, submit } = open();
-    pick("Provider", "acp-kira"); pick("Model", "opus");
+    pick("Provider", "acp-assistant"); pick("Model", "opus");
     expect(options("Effort")).toEqual(["low", "medium", "high"]);
     expect(options("Permission")).toEqual(["accept-edits", "full"]);
     expect((screen.getByLabelText("Permission") as HTMLSelectElement).value).toBe("");
@@ -39,12 +39,12 @@ describe("Start Project chat on any provider (any-harness-coordinator D4)", () =
     expect(submit.disabled).toBe(false);
     fireEvent.click(submit);
     await waitFor(() => expect(state.rpc).toHaveBeenCalledWith("coordinator", { projectId: "proj", replace: false,
-      choice: { providerId: "acp-kira", model: "opus", effort: "medium", permissionMode: "full" } }));
+      choice: { providerId: "acp-assistant", model: "opus", effort: "medium", permissionMode: "full" } }));
   });
 
   it("says why a model without effort control cannot host a Project chat", () => {
     const { pick, options, submit } = open();
-    pick("Provider", "acp-kira"); pick("Model", "plain");
+    pick("Provider", "acp-assistant"); pick("Model", "plain");
     expect(options("Effort")).toEqual([]);
     expect(screen.getByRole("status").textContent).toMatch(/no effort control/);
     expect(submit.disabled).toBe(true);
@@ -52,7 +52,7 @@ describe("Start Project chat on any provider (any-harness-coordinator D4)", () =
 
   it("offers only levels the server accepts: none off the ladder, any standard level with no ladder", () => {
     const { pick, options } = open();
-    pick("Provider", "acp-kira"); pick("Model", "flash");
+    pick("Provider", "acp-assistant"); pick("Model", "flash");
     expect(options("Effort")).toEqual(["low"]);
     pick("Provider", "acp-open"); pick("Model", "later");
     expect(options("Effort")).toEqual(["none", "low", "medium", "high", "xhigh", "ultracode", "max", "ultra"]);

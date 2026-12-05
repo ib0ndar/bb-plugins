@@ -5,22 +5,26 @@
 import type { RemoteStatus } from "../types";
 import { BACKSTOP_POLL_MS, pollWhileVisible } from "./poll";
 
+export type GateFamilies=Readonly<Record<string,readonly string[]>>;
+export interface MarksBatch {marks:Record<string,boolean>;families?:GateFamilies;readErrors?:string[];rowErrors?:string[]}
 export interface MarksBackend {
   /** Batch read: one entry per id that has metadata. Rejects when the batch is unavailable. */
-  list(ids: readonly string[]): Promise<Record<string, boolean>>;
-  set(id: string, resolved: boolean): Promise<boolean | void>;
-}
-
-/** Partial batch failure preserves verified rows while keeping failed ids closed. */
-export class MarksReadError extends Error {
-  constructor(readonly marks:Record<string,boolean>,readonly ids:readonly string[]){super('Some resolution marks are unavailable');}
+  list(ids: readonly string[]): Promise<MarksBatch>;
+  set(id: string, resolved: boolean, projectId?: string): Promise<boolean | void>;
 }
 
 export interface MarksSnapshot {
   status: RemoteStatus;
   marks: Readonly<Record<string, boolean>>;
+  families?: GateFamilies;
   errors?: readonly string[];
+  rowErrors?: readonly string[];
   pending?: readonly string[];
+}
+
+function withoutRowError(snapshot:MarksSnapshot,id:string) {
+  const rowErrors=snapshot.rowErrors?.filter(row=>row!==id);
+  return rowErrors?.length ? {rowErrors} : {};
 }
 
 /** The SDK takes 1 to 200 ids per batch. */
@@ -44,24 +48,24 @@ export function createMarksStore(options: { pollMs?: number } = {}) {
     listeners.forEach((fn) => fn());
   };
 
-  async function readAll(b: MarksBackend, ids: string[]): Promise<{marks:Record<string, boolean>;errors:string[]}> {
-    const out: Record<string, boolean> = {}; const errors:string[]=[];
+  async function readAll(b: MarksBackend, ids: string[]): Promise<{marks:Record<string, boolean>;errors:string[];rowErrors:string[];families:GateFamilies}> {
+    const out: Record<string, boolean> = {}; const errors:string[]=[],rowErrors:string[]=[];
+    const families:Record<string,readonly string[]>={};
     for (let i = 0; i < ids.length; i += MARKS_BATCH_SIZE) {
       const chunk = ids.slice(i, i + MARKS_BATCH_SIZE).filter(id=>counts.has(id));
       if(!chunk.length)continue;
       try {
-        Object.assign(out, await b.list(chunk));
-      } catch (error) {
-        if(error instanceof MarksReadError){
-          Object.assign(out,error.marks);
-          errors.push(...error.ids);
-          continue;
-        }
+        const batch=await b.list(chunk);
+        Object.assign(out,batch.marks);
+        Object.assign(families,batch.families);
+        errors.push(...batch.readErrors??[]);
+        rowErrors.push(...batch.rowErrors??[]);
+      } catch {
         // Preserve batching on failure too; retry through the next shared refresh.
         errors.push(...chunk);
       }
     }
-    return {marks:out,errors};
+    return {marks:out,errors,rowErrors,families};
   }
 
   function refresh(): Promise<void> {
@@ -78,15 +82,28 @@ export function createMarksStore(options: { pollMs?: number } = {}) {
       try {
         const result = await readAll(b, ids); const read=result.marks;
         if(mine!==epoch)return;
-        const errors=result.errors.filter(id=>!inflight.has(id) && versions.get(id)===writeVersions.get(id));
+        const current=(id:string)=>!inflight.has(id) && versions.get(id)===writeVersions.get(id);
+        const errors=result.errors.filter(current), rowErrors=result.rowErrors.filter(current);
         const marks: Record<string, boolean> = { ...snapshot.marks };
+        // A transport error carries no topology. Retain the last server family
+        // for those rows until a fresh graph confirms their placement.
+        const families={...result.families};
+        if(errors.length){
+          const failed=new Set(errors);
+          const confirmed=new Set(Object.values(families).flat());
+          for(const [root,members] of Object.entries(snapshot.families??{})){
+            if(!confirmed.has(root) && members.some(id=>failed.has(id))){
+              families[root]=members.filter(id=>!confirmed.has(id));
+            }
+          }
+        }
         for (const id of ids) {
           if (inflight.has(id) || versions.get(id)!==writeVersions.get(id)) continue; // a write started or finished since this read
-          if (errors.includes(id)) continue;
+          if (errors.includes(id)||rowErrors.includes(id)) continue;
           if (id in read) marks[id] = read[id] === true;
           else delete marks[id];
         }
-        publish({ status: errors.length===ids.length ? "error" : "ready", marks, ...(errors.length?{errors}:{}), ...(inflight.size?{pending:[...inflight]}:{}) });
+        publish({ ...(Object.keys(families).length?{families}:{}), ...(rowErrors.length?{rowErrors}:{}), status: errors.length+rowErrors.length===ids.length ? "error" : "ready", marks, ...(errors.length?{errors}:{}), ...(inflight.size?{pending:[...inflight]}:{}) });
       } catch {
         if(mine===epoch)publish({ ...snapshot, status: "error" });
       } finally {
@@ -138,7 +155,7 @@ export function createMarksStore(options: { pollMs?: number } = {}) {
     },
     refresh,
     /** Optimistic write; rolls back and rejects on failure. */
-    async setResolved(id: string, resolved: boolean): Promise<void> {
+    async setResolved(id: string, resolved: boolean, projectId?: string): Promise<void> {
       const b = backend;
       if (!b) throw new Error("marks backend is not attached");
       const before = snapshot.marks[id];
@@ -146,16 +163,16 @@ export function createMarksStore(options: { pollMs?: number } = {}) {
       inflight.add(id);
       publish({ ...snapshot, pending: [...inflight] });
       try {
-        const acknowledged = await b.set(id, resolved);
+        const acknowledged = await b.set(id, resolved, projectId);
         writeVersions.set(id,(writeVersions.get(id)??0)+1);
         inflight.delete(id);
-        publish({ status: "ready", marks: { ...snapshot.marks, [id]: typeof acknowledged === "boolean" ? acknowledged : resolved }, ...(snapshot.errors?.filter(x=>x!==id).length?{errors:snapshot.errors.filter(x=>x!==id)}:{}), ...(inflight.size?{pending:[...inflight]}:{}) });
+        publish({ ...(snapshot.families?{families:snapshot.families}:{}), ...withoutRowError(snapshot,id), status: "ready", marks: { ...snapshot.marks, [id]: typeof acknowledged === "boolean" ? acknowledged : resolved }, ...(snapshot.errors?.filter(x=>x!==id).length?{errors:snapshot.errors.filter(x=>x!==id)}:{}), ...(inflight.size?{pending:[...inflight]}:{}) });
       } catch (error) {
         const marks = { ...snapshot.marks };
         if (before === undefined) delete marks[id];
         else marks[id] = before;
         inflight.delete(id);
-        publish({ status: "error", marks, errors: [...new Set([...(snapshot.errors??[]),id])], ...(inflight.size?{pending:[...inflight]}:{}) });
+        publish({ ...(snapshot.families?{families:snapshot.families}:{}), ...withoutRowError(snapshot,id), status: "error", marks, errors: [...new Set([...(snapshot.errors??[]),id])], ...(inflight.size?{pending:[...inflight]}:{}) });
         throw error;
       } finally {
         inflight.delete(id);

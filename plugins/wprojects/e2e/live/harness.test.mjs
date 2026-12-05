@@ -313,20 +313,21 @@ test('continuity follows only the chosen roots controlled queue portal and still
  const browser=await chromium.launch({executablePath:'/opt/google/chrome/chrome',headless:true});
  try{
   const page=await browser.newPage(),button=readFileSync(new URL('./test-fixtures/bundle-queue-button.html',import.meta.url),'utf8'),marker='pending-proof-portal-owner';
+  const painted=()=>page.evaluate(()=>new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(()=>done()))));
   await page.setContent('<div id="chat"><div contenteditable="true">Draft</div><div role="toolbar" aria-label="Thread context summary">'+button+'</div><div data-queued-message-row data-queued-message-id="qmsg_owned">'+marker+'</div></div>');
   await observeContinuity(page,{rootSelector:'#chat',itemSelector:'[data-queued-message-row]',marker});
   await page.locator('[contenteditable]').press('Enter');
-  await page.waitForTimeout(60);
+  await painted();
   await page.evaluate(marker=>{
    const panel=document.createElement('div');panel.id='_r_2c_';panel.setAttribute('role','region');panel.setAttribute('aria-label','Thread context');document.body.append(panel);panel.append(document.querySelector('[data-queued-message-row]'));
    const foreign=document.createElement('div');foreign.setAttribute('data-queued-message-row','');foreign.textContent=marker;document.body.append(foreign);
   },marker);
-  await page.waitForTimeout(60);
+  await painted();
   const trace=await finishContinuity(page);assertContinuous(trace);assert.equal(trace.samples.at(-1).count,1);
   assert.equal(trace.samples.at(-1).identities[0].attributes['data-queued-message-id'],'qmsg_owned');
   await observeContinuity(page,{rootSelector:'#chat',itemSelector:'[data-queued-message-row]',marker});
-  await page.locator('[contenteditable]').press('Enter');await page.waitForTimeout(60);
-  await page.locator('[role="region"]').evaluate(el=>{el.hidden=true;});await page.waitForTimeout(60);
+  await page.locator('[contenteditable]').press('Enter');await painted();
+  await page.locator('[role="region"]').evaluate(el=>{el.hidden=true;});await painted();
   const hidden=await finishContinuity(page);assert.throws(()=>assertContinuous(hidden),/Final representation/);
  }finally{await browser.close();}
 });

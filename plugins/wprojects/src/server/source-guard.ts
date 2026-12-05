@@ -1,5 +1,5 @@
 // Removal of the former coordinator source guard (bdfb3ee9 … 4f352c85, openspec change `coordinator-source-guard`, withdrawn).
-// Owner 2026-11-20 (`qst_2j25x9kqs6`): the coordinator has no technical bans on what it can run; `wprojects-coordinator` § Look
+// Owner 2026-11-20: the coordinator has no technical bans on what it can run; `wprojects-coordinator` § Look
 // recommends routing source work to directions instead. Earlier versions merged deny rules into the coordinator environment's
 // `.claude/settings.local.json`; this recognises exactly those rules so they can be dropped while the owner's own entries stay.
 // Once every coordinator settings file is clean this module and its call can go.

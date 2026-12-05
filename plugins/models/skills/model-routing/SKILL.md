@@ -15,7 +15,7 @@ Applies to every thread that hands work to another model. The project's § Routi
 
 1. **Read the task for its risk**: how unclear it is, what a miss costs, how much context it needs.
 2. **Pick the card whose Use for fits; first match wins.**
-   1. Reaching the owner in Telegram, personal actions, his chats or agreements → `kira`.
+   1. Reaching the owner in Telegram, personal actions, his chats or agreements → the owner's personal-assistant card, when the catalog has one.
    2. Only mechanics, accuracy does not matter (swap text, recolour, rename, mass search, skim into a list) → `flash`; `deepseek` when `flash` is unavailable.
    3. Reading a lot into an exact report, checking claims against sources → `sonnet`.
    4. A written spec (goal, limits, files, checks) while the Claude quota is tight → `sol`. No spec yet: the parent writes it first.

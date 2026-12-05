@@ -290,6 +290,7 @@ export type ClassifyThread = (input: ClassifyInput) => Classification;
 
 /** A thread as the app sees it: plain data copied from bb's sidebar view. */
 export interface ProjectThread {
+  lastReadAt?: number | null;
   id: string;
   /** WProjects builds a thread href only through threadHref, a compatibility mapping until the SDK exposes a native href builder. */
   href?: string;
@@ -299,6 +300,7 @@ export interface ProjectThread {
   title: string;
   parentId: string | null;
   status: ThreadStatus;
+  hasCurrentFailure?: boolean;
   hasPendingInteraction: boolean;
   isUnread: boolean;
   backgroundCommands: number;
@@ -320,6 +322,8 @@ export interface ProjectThread {
   updatedAt: number;
   /** Epoch ms of the last real activity; reading does not move it. Zero or absent: use `updatedAt`. */
   latestAttentionAt?: number;
+  /** Native status transitions can advance even when the attention clock stays put. */
+  statusChangedAt?: number;
   createdAt: number;
 }
 
@@ -492,7 +496,7 @@ export interface ResolvedMarks {
   /** Missing id: not resolved. */
   marks: Readonly<Record<string, boolean>>;
   /** Acknowledged server operation; never exposes input optimistically. */
-  setResolved(threadId: string, resolved: boolean): Promise<void>;
+  setResolved(threadId: string, resolved: boolean, projectId?: string): Promise<void>;
 }
 
 // ---------------------------------------------------------------------------
@@ -607,7 +611,6 @@ export interface PaneTabDef {
 
 export interface ThreadActionDef {
   id: string;
-  title: string;
 }
 
 export interface StatusGlyphProps {
@@ -788,6 +791,8 @@ export interface NativePlanResponse { plans: Record<string, unknown>; errors: Re
  * plugin is absent or disabled, the method is unknown, or the transport fails. The answer is unvalidated JSON. */
 export interface ModelsRpc { call(method: string, input: Record<string, unknown>, signal?: AbortSignal): Promise<unknown> }
 
+export interface ResolutionScope { rootId:string; projectId:string }
+
 export interface ServerAdapter {
   /** Plan views from stock `pendingTodos` and pending interactions (`todoPlanView`). */
   readThreadPlans?(threadIds:string[]):Promise<NativePlanResponse>;
@@ -902,7 +907,7 @@ export interface ServerAdapter {
   contextUsage(threadId: string): Promise<number | null>;
   stopThread(threadId: string): Promise<void>;
   getMetadata(threadId: string): Promise<ThreadMetadata>;
-  patchMetadata(threadId: string, set: Partial<ThreadMetadata>, remove?: (keyof ThreadMetadata)[]): Promise<void>;
+  patchMetadata(threadId: string, set: Partial<ThreadMetadata>, remove?: (keyof ThreadMetadata)[], scope?: ResolutionScope): Promise<void>;
   metadataBatch(ids: readonly string[]): Promise<Record<string, ThreadMetadata | null>>;
   threadGraph(projectId: string): Promise<{id:string;projectId:string;parentThreadId:string|null;title?:string}[]>;
   /** Library: whether this bb can locate a thread's storage, and where (null: none). */
@@ -910,7 +915,7 @@ export interface ServerAdapter {
   threadStorageRoot(threadId: string): Promise<string | null>;
   pendingRequests(threadId: string): Promise<{ id: string; kind: string }[]>;
   /** `extra` atomically adds close/audit metadata to an explicit plugin resolution; a resolve without it clears previous close bindings. */
-  markResolved(threadId: string, resolved: boolean, by?: ResolverKind, extra?: Pick<ThreadMetadata, (typeof CLOSE_KEYS)[number]>): Promise<void>;
+  markResolved(threadId: string, resolved: boolean, by?: ResolverKind, extra?: Pick<ThreadMetadata, (typeof CLOSE_KEYS)[number]>, scope?: ResolutionScope): Promise<void>;
   /** Non-archived root threads (no parent) of every bb project. */
   listRootThreads(): Promise<RootThread[]>;
   /** Fresh read of one thread for the sweep; null when it is gone. */
@@ -936,7 +941,7 @@ export interface ServerAdapter {
   listLiveThreads(): Promise<RootThread[]>;
   /** A user message to a resolved root Chat clears its resolved mark (the dispatch itself always proceeds). */
   clearResolvedOnUserMessage(onCleared: (projectId: string, queueExecutor?: true) => void): void;
-  prepareReopen(threadId: string): Promise<void>;
+  prepareReopen(threadId: string, scope?: ResolutionScope): Promise<void>;
   /** Observe-only routing of each input sent to a thread. Returns a disposer. */
   onChildInput(handler: (event: ChildInputEvent) => Promise<void>): () => void;
   /** Observe-only `thread.idle`. Returns a disposer. */

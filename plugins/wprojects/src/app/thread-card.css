@@ -15,3 +15,14 @@
 .wp-card-unread{display:flex;align-items:center;justify-content:center;flex:0 0 8px;height:20px}
 
 .wp-directive-card{width:100%;min-width:0}
+
+.wp-turn-board{padding:0 12px 12px}
+.wp-turn-board section+section{margin-top:18px}
+.wp-turn-board h3{font:600 13px/20px var(--font-sans);margin:12px 0 6px}
+.wp-turn-board article{padding:8px 0;border-top:1px solid var(--border)}
+.wp-turn-details-slot{min-block-size:20px}
+.wp-turn-disclosure>summary{block-size:20px}
+.wp-turn-disclosure summary button{line-height:20px}
+.wp-turn-title{font-weight:550;text-align:left;overflow-wrap:anywhere}
+.wp-turn-detail{display:flex;align-items:baseline;flex-wrap:wrap;gap:4px 10px;margin-top:3px;font-size:12px;color:var(--muted-foreground)}
+.wp-turn-action{color:var(--foreground);text-decoration:underline;text-underline-offset:2px}

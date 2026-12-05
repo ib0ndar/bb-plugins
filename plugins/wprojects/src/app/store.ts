@@ -2,7 +2,7 @@
 import type { ThreadGroup } from "../types";
 
 type Listener = () => void;
-type DisplayGroup = ThreadGroup | 'pinned' | 'unread' | 'stoppedEarly' | 'finished';
+type DisplayGroup = import('../thread-turn').TurnGroup | ThreadGroup | 'pinned' | 'unread' | 'stoppedEarly' | 'finished';
 
 export interface UiState {
   /** Explicit collapse choices; Resolved and Quiet start collapsed. */

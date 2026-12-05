@@ -177,24 +177,24 @@ it("uses the current native coordinator effort rather than the creation seed on 
 
 it("replaces onto an ACP provider with an explicit mode and refuses one without (any-harness-coordinator)", async () => {
   const f = await fixture();
-  const acp = { id: "acp-kira", available: true, state: "ready", permissionModes: ["accept-edits", "full"], permissionEnforcement: "agent-enforced", reasoningLevels: ["low", "medium", "high"],
+  const acp = { id: "acp-assistant", available: true, state: "ready", permissionModes: ["accept-edits", "full"], permissionEnforcement: "agent-enforced", reasoningLevels: ["low", "medium", "high"],
     models: [{ model: "custom:bb-pool:claude-opus-5-5", reasoningDiscovery: "unknown", defaultReasoningEffort: "medium", supportedReasoningEfforts: [] }] };
   vi.mocked(f.adapter.providerCatalog).mockResolvedValue([acp] as never);
   const config = await f.brain.read("proj_test"); config.coordinatorThreadId = null; delete config.coordinator.permissionMode; await f.brain.save(config);
   f.threads.delete("old");
-  await expect(f.service.run("proj_test", { new: true, providerId: "acp-kira", model: "custom:bb-pool:claude-opus-5-5", effort: "medium" })).rejects.toThrow(/needs an explicit permission mode: accept-edits or full/);
+  await expect(f.service.run("proj_test", { new: true, providerId: "acp-assistant", model: "custom:bb-pool:claude-opus-5-5", effort: "medium" })).rejects.toThrow(/needs an explicit permission mode: accept-edits or full/);
   expect(f.adapter.createCoordinator).not.toHaveBeenCalled();
-  await f.service.run("proj_test", { new: true, providerId: "acp-kira", model: "custom:bb-pool:claude-opus-5-5", effort: "medium", permissionMode: "full" });
-  expect(f.adapter.createCoordinator).toHaveBeenCalledWith(expect.objectContaining({ coordinator: expect.objectContaining({ providerId: "acp-kira", effort: "medium", permissionMode: "full" }) }), expect.any(String), expect.any(String));
+  await f.service.run("proj_test", { new: true, providerId: "acp-assistant", model: "custom:bb-pool:claude-opus-5-5", effort: "medium", permissionMode: "full" });
+  expect(f.adapter.createCoordinator).toHaveBeenCalledWith(expect.objectContaining({ coordinator: expect.objectContaining({ providerId: "acp-assistant", effort: "medium", permissionMode: "full" }) }), expect.any(String), expect.any(String));
 });
 
 it("does not carry the old provider's permission mode onto an agent-enforced replacement", async () => {
   const f = await fixture();
-  const acp = { id: "acp-kira", available: true, state: "ready", permissionModes: ["accept-edits", "full"], permissionEnforcement: "agent-enforced", reasoningLevels: ["low", "medium", "high"],
+  const acp = { id: "acp-assistant", available: true, state: "ready", permissionModes: ["accept-edits", "full"], permissionEnforcement: "agent-enforced", reasoningLevels: ["low", "medium", "high"],
     models: [{ model: "opus", reasoningDiscovery: "unknown", defaultReasoningEffort: "medium", supportedReasoningEfforts: [] }] };
   const codex = { id: "codex", available: true, state: "ready", permissionModes: ["full"], models: [{ model: "cheap", defaultReasoningEffort: "low", supportedReasoningEfforts: [{ reasoningEffort: "low" }] }] };
   vi.mocked(f.adapter.providerCatalog).mockResolvedValue([acp, codex] as never);
-  await expect(f.service.run("proj_test", { replace: true, yes: true, providerId: "acp-kira", model: "opus", effort: "medium" })).rejects.toThrow(/needs an explicit permission mode/);
+  await expect(f.service.run("proj_test", { replace: true, yes: true, providerId: "acp-assistant", model: "opus", effort: "medium" })).rejects.toThrow(/needs an explicit permission mode/);
   expect(f.adapter.createCoordinator).not.toHaveBeenCalled();
   expect((await f.brain.read("proj_test")).coordinatorThreadId).toBe("old");
   // A carried mode onto a provider that does not enforce it is still checked against that provider, as before.

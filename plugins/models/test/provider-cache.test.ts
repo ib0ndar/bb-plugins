@@ -32,8 +32,8 @@ describe("provider discovery", () => {
     });
     const p = Object.fromEntries(result.providers.map((x) => [x.id, x]));
     expect(Object.keys(p).sort()).toEqual([
+      "acp-assistant",
       "acp-google-pool",
-      "acp-kira",
       "acp-mwapi",
       "acp-opencode",
       "claude-code",
@@ -58,13 +58,13 @@ describe("provider discovery", () => {
         .label,
     ).toBe("Opus 5.5");
     // ACP: agent-enforced permissions; a selected-only model counts as listed with `unknown` discovery.
-    expect(p["acp-kira"]).toMatchObject({
+    expect(p["acp-assistant"]).toMatchObject({
       state: "ready",
       permissionEnforcement: "agent",
       family: "acp",
     });
     expect(
-      p["acp-kira"]!.models.find(
+      p["acp-assistant"]!.models.find(
         (m) => m.model === "custom:bb-pool:claude-sonnet-5-5",
       ),
     ).toMatchObject({
@@ -175,7 +175,7 @@ describe("bounded reads", () => {
     await service.pass();
     const ids = calls.models.map(([id]) => id);
     // Six scopes name these providers; each host-scoped one is read exactly once.
-    for (const id of ["codex", "claude-code", "acp-kira", "acp-mwapi"])
+    for (const id of ["codex", "claude-code", "acp-assistant", "acp-mwapi"])
       expect(ids.filter((x) => x === id)).toHaveLength(1);
     expect(ids).not.toContain("gemini"); // unavailable: listed, no models read
     expect(calls.list).toBe(1);

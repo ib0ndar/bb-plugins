@@ -1,0 +1,157 @@
+[
+  {
+    "seq": 27,
+    "type": "turn/started",
+    "scope": {
+      "kind": "turn",
+      "turnId": "da3e9d9ca4-t2"
+    },
+    "data": {
+      "providerThreadId": "01a24560-5b8e-7563-b87b-d76c4a19c953"
+    },
+    "createdAt": 1796460283385
+  },
+  {
+    "seq": 31,
+    "type": "item/completed",
+    "scope": {
+      "kind": "turn",
+      "turnId": "da3e9d9ca4-t2"
+    },
+    "data": {
+      "providerThreadId": "01a24560-5b8e-7563-b87b-d76c4a19c953",
+      "item": {
+        "type": "agentMessage",
+        "id": "da3e9d9ca4-i2",
+        "text": "Acknowledged.",
+        "presentation": {
+          "label": {
+            "pending": "Responding",
+            "completed": "Responded"
+          },
+          "icon": {
+            "glyph": "MessageSquare"
+          }
+        }
+      }
+    },
+    "createdAt": 1796460285606
+  },
+  {
+    "seq": 36,
+    "type": "turn/completed",
+    "scope": {
+      "kind": "turn",
+      "turnId": "da3e9d9ca4-t2"
+    },
+    "data": {
+      "providerThreadId": "01a24560-5b8e-7563-b87b-d76c4a19c953",
+      "status": "completed",
+      "providerCheckpointId": "01a24560-85ef-72b0-8a2f-ac38487bce01"
+    },
+    "createdAt": 1796460285613
+  },
+  {
+    "seq": 37,
+    "type": "client/turn/requested",
+    "scope": {
+      "kind": "thread"
+    },
+    "data": {
+      "direction": "outbound",
+      "requestId": "creq_rtzm6tmi6i",
+      "source": "tell",
+      "initiator": "user",
+      "senderThreadId": null,
+      "systemMessageKind": "unlabeled",
+      "systemMessageSubject": null,
+      "input": [
+        {
+          "type": "text",
+          "text": "Owner reply for the event reader. Answer only with Confirmed.",
+          "mentions": []
+        }
+      ],
+      "target": {
+        "kind": "new-turn"
+      },
+      "request": {
+        "method": "turn/start",
+        "params": {}
+      },
+      "execution": {
+        "model": "gpt-5.6-luna",
+        "serviceTier": "default",
+        "reasoningLevel": "medium",
+        "permissionMode": "auto",
+        "source": "client/turn/requested"
+      }
+    },
+    "createdAt": 1796460315787
+  },
+  {
+    "seq": 38,
+    "type": "turn/started",
+    "scope": {
+      "kind": "turn",
+      "turnId": "da3e9d9ca4-t3"
+    },
+    "data": {
+      "providerThreadId": "01a24560-5b8e-7563-b87b-d76c4a19c953"
+    },
+    "createdAt": 1796460315817
+  },
+  {
+    "seq": 39,
+    "type": "turn/input/accepted",
+    "scope": {
+      "kind": "turn",
+      "turnId": "da3e9d9ca4-t3"
+    },
+    "data": {
+      "providerThreadId": "01a24560-5b8e-7563-b87b-d76c4a19c953",
+      "clientRequestId": "creq_rtzm6tmi6i"
+    },
+    "createdAt": 1796460315817
+  },
+  {
+    "seq": 42,
+    "type": "item/completed",
+    "scope": {
+      "kind": "turn",
+      "turnId": "da3e9d9ca4-t3"
+    },
+    "data": {
+      "providerThreadId": "01a24560-5b8e-7563-b87b-d76c4a19c953",
+      "item": {
+        "type": "agentMessage",
+        "id": "da3e9d9ca4-i3",
+        "text": "Confirmed.",
+        "presentation": {
+          "label": {
+            "pending": "Responding",
+            "completed": "Responded"
+          },
+          "icon": {
+            "glyph": "MessageSquare"
+          }
+        }
+      }
+    },
+    "createdAt": 1796460319799
+  },
+  {
+    "seq": 47,
+    "type": "turn/completed",
+    "scope": {
+      "kind": "turn",
+      "turnId": "da3e9d9ca4-t3"
+    },
+    "data": {
+      "providerThreadId": "01a24560-5b8e-7563-b87b-d76c4a19c953",
+      "status": "completed",
+      "providerCheckpointId": "01a24561-0493-7852-9cc7-2abbce3e56c9"
+    },
+    "createdAt": 1796460319804
+  }
+]

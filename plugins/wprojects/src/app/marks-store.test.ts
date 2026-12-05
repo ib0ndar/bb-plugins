@@ -1,10 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { MARKS_BATCH_SIZE, MarksReadError, createMarksStore } from "./marks-store";
+import { MARKS_BATCH_SIZE, createMarksStore } from "./marks-store";
 import type { MarksBackend } from "./marks-store";
 
 function backend(overrides: Partial<MarksBackend> & {get?: (id:string)=>Promise<boolean>} = {}): MarksBackend & { [K in keyof MarksBackend]: ReturnType<typeof vi.fn> } & {get:ReturnType<typeof vi.fn>} {
   return {
-    list: vi.fn(async () => ({})),
+    list: vi.fn(async () => ({marks:{}})),
     get: vi.fn(async () => false),
     set: vi.fn(async () => undefined),
     ...overrides,
@@ -16,7 +16,7 @@ describe("marks store", () => {
   afterEach(() => vi.useRealTimers());
 
   it("reads the retained ids in one batch and publishes ready", async () => {
-    const b = backend({ list: vi.fn(async () => ({ a: true, b: false })) });
+    const b = backend({ list: vi.fn(async () => ({ marks:{a: true, b: false} })) });
     const store = createMarksStore();
     store.attach(b);
     store.retain(["a", "b"]);
@@ -27,13 +27,13 @@ describe("marks store", () => {
   });
 
   it("reset drops a read that never settles, so the next refresh asks the backend again", async () => {
-    const b = backend({ list: vi.fn(() => new Promise<Record<string, boolean>>(() => {})) });
+    const b = backend({ list: vi.fn(() => new Promise<{marks:Record<string, boolean>}>(() => {})) });
     const store = createMarksStore();
     store.attach(b);
     store.retain(["a"]);
     await vi.advanceTimersByTimeAsync(0);
     store.reset();
-    b.list.mockResolvedValue({ a: true });
+    b.list.mockResolvedValue({marks:{ a: true }});
     store.retain(["a"]);
     await vi.advanceTimersByTimeAsync(0);
     expect(store.getSnapshot()).toEqual({ status: "ready", marks: { a: true } });
@@ -81,7 +81,7 @@ describe("marks store", () => {
     const b = backend({
       list: vi.fn(async () => {
         if (!healthy) throw new Error("down");
-        return { a: true };
+        return { marks:{a: true} };
       }),
       get: vi.fn(async () => {
         throw new Error("down");
@@ -123,7 +123,7 @@ describe("marks store", () => {
   it("keeps the acknowledged mark closed until a write finishes, including a racing poll", async () => {
     let finish: () => void = () => undefined;
     const b = backend({
-      list: vi.fn(async () => ({ a: false })),
+      list: vi.fn(async () => ({ marks:{a: false} })),
       set: vi.fn(() => new Promise<void>((resolve) => (finish = resolve))),
     });
     const store = createMarksStore({ pollMs: 1000 });
@@ -137,28 +137,28 @@ describe("marks store", () => {
     finish();
     await write;
     expect(store.getSnapshot().marks.a).toBe(true);
-    expect(b.set).toHaveBeenCalledWith("a", true);
+    expect(b.set).toHaveBeenCalledWith("a", true, undefined);
     store.reset();
   });
 
   it("does not publish an old poll after a successful write, or publish unchanged reads", async () => {
-    const b=backend({list:vi.fn(async()=>({a:false}))});
+    const b=backend({list:vi.fn(async()=>({marks:{a:false}}))});
     const store=createMarksStore();store.attach(b);const release=store.retain(['a']);await store.refresh();
     const listener=vi.fn();const stop=store.subscribe(listener);await store.refresh();expect(listener).not.toHaveBeenCalled();
-    let finish!:(value:Record<string,boolean>)=>void;
+    let finish!:(value:{marks:Record<string,boolean>})=>void;
     b.list.mockImplementation(()=>new Promise(resolve=>{finish=resolve;}));
-    const poll=store.refresh();await store.setResolved('a',true);finish({a:false});await poll;
+    const poll=store.refresh();await store.setResolved('a',true);finish({marks:{a:false}});await poll;
     expect(store.getSnapshot().marks.a).toBe(true);
     let fail!:(error:unknown)=>void;
     b.list.mockImplementation(()=>new Promise((_resolve,reject)=>{fail=reject;}));
-    const staleError=store.refresh();await store.setResolved('a',false);fail(new MarksReadError({},['a']));await staleError;
+    const staleError=store.refresh();await store.setResolved('a',false);fail(Error('offline'));await staleError;
     expect(store.getSnapshot()).toEqual({status:'ready',marks:{a:false}});
     stop();release();store.reset();
   });
 
   it("rolls back and rejects when the write fails", async () => {
     const b = backend({
-      list: vi.fn(async () => ({ a: false })),
+      list: vi.fn(async () => ({ marks:{a: false} })),
       set: vi.fn(async () => {
         throw new Error("denied");
       }),
@@ -187,11 +187,26 @@ describe("marks store", () => {
 
 it('preserves successful members of a partial batch without per-row retries',async()=>{
   const store=createMarksStore();
-  const b=backend({list:vi.fn(async()=>{throw new MarksReadError({good:false},['bad']);})});
+  const b=backend({list:vi.fn(async()=>({marks:{good:false},rowErrors:['bad']}))});
   store.attach(b);const release=store.retain(['good','bad']);await store.refresh();
-  expect(store.getSnapshot()).toMatchObject({status:'ready',marks:{good:false},errors:['bad']});
+  expect(store.getSnapshot()).toMatchObject({status:'ready',marks:{good:false},rowErrors:['bad']});
   expect(b.get).not.toHaveBeenCalled();
-  b.list.mockResolvedValue({good:true,bad:false});await store.refresh();
+  b.list.mockResolvedValue({marks:{good:true,bad:false}});await store.refresh();
   expect(store.getSnapshot()).toMatchObject({marks:{good:true,bad:false}});
+  release();store.reset();
+});
+
+it('holds server family membership through a shared outage and replaces it on recovery',async()=>{
+  const list=vi.fn<MarksBackend['list']>();
+  list.mockResolvedValueOnce({marks:{root:false},rowErrors:['leaf'],families:{root:['root','archived','leaf']}})
+    .mockRejectedValueOnce(Error('configuration unavailable'))
+    .mockResolvedValueOnce({marks:{root:false,leaf:false},families:{root:['root'],leaf:['leaf']}});
+  const store=createMarksStore();store.attach(backend({list}));
+  const release=store.retain(['root','leaf']);
+  await store.refresh();
+  await store.refresh();
+  expect(store.getSnapshot()).toMatchObject({status:'error',errors:['root','leaf'],families:{root:['root','archived','leaf']}});
+  await store.refresh();
+  expect(store.getSnapshot()).toMatchObject({status:'ready',families:{root:['root'],leaf:['leaf']}});
   release();store.reset();
 });

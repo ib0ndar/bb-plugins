@@ -60,7 +60,7 @@ it('measures answer bytes and client work per unchanged read', async () => {
     const held = merged.get('coord').state;
     const mergeWork = jsonWork(() => merged.commit('coord', merged.merge('coord', structuredClone(unchanged) as ProjectStateAnswer)!));
     expect(merged.get('coord').state).toBe(held);
-    // Prune by savedAt tails (owner decision qst_mvqcr4sevh): 120 stored payloads, then one more write; payload reads counted.
+    // Prune by savedAt tails (owner decision): 120 stored payloads, then one more write; payload reads counted.
     entries.clear();
     for (let i = 0; i < 120; i++) entries.set(`wprojects:tasks:v1:other${i}`, JSON.stringify({ version: 1, outcomes: {}, marks: {}, lastResults: {}, savedAt: i }));
     let reads = 0, readChars = 0;

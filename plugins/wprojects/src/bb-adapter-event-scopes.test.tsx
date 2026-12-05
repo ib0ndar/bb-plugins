@@ -2,9 +2,9 @@
 import {createElement,useEffect} from 'react';
 import {act,cleanup,renderHook} from '@testing-library/react';
 import {afterEach,expect,it,vi} from 'vitest';
-const sdk=vi.hoisted(()=>({calls:vi.fn(),events:new Set<(value:any)=>void>(),rows:[] as any[],context:{threadId:'current',projectId:'proj_context'}}));
+const sdk=vi.hoisted(()=>({client:{threads:{list:vi.fn()},subscribe:()=>()=>{}},calls:vi.fn(),events:new Set<(value:any)=>void>(),rows:[] as any[],context:{threadId:'current',projectId:'proj_context'}}));
 vi.mock('@get-bb/plugin-sdk/app',async original=>({...await original<typeof import('@get-bb/plugin-sdk/app')>(),
- useBbContext:()=>sdk.context,useRpc:()=>({call:sdk.calls}),
+ useBbContext:()=>sdk.context,useSdk:()=>sdk.client,useRpc:()=>({call:sdk.calls}),
  experimental_useSidebarThreads:()=>({status:'ready',threads:sdk.rows,projects:[]}),
  useRealtime:(_channel:unknown,callback:(value:any)=>void)=>{useEffect(()=>{sdk.events.add(callback);return()=>{sdk.events.delete(callback);};},[callback]);},
  useRealtimeConnectionState:()=>'connected',
@@ -28,14 +28,14 @@ it('uses matching context but preserves global recovery for any unknown target',
  expect(view.result.current).toEqual(['proj_context']);view.rerender({ids:['current','unknown']});expect(view.result.current).toBeUndefined();
  view.rerender({ids:[]});expect(view.result.current).toBeUndefined();expect(sdk.calls).not.toHaveBeenCalled();
 });
-const headerRegistration=vi.fn();
-appAdapter.registerThreadAction({slots:{experimental_threadHeaderAction:()=>{},experimental_threadAction:headerRegistration}} as any,{id:'scope-test',title:'Scope'});
-const header=headerRegistration.mock.calls[0]![0];
+const menuRegistration=vi.fn();
+appAdapter.registerThreadAction({slots:{experimental_threadHeaderAction:()=>{},experimental_threadAction:menuRegistration}} as any,{id:'scope-test'});
+const menu=menuRegistration.mock.calls[0]![0];
 const consumers=[
  ['details',()=>appAdapter.useThreadDetails(['target']),'threadDetails'],
  ['resolved',()=>appAdapter.useResolved(['target'],true),'taskGates'],
  ['identity',()=>appAdapter.useIsCoordinatorThread('target'),'coordinatorIdentity'],
- ['header',()=>header.useData({threadIds:['target']}),'taskGates'],
+ ['resolve menu',()=>menu.useData({threadIds:['target']}),'taskGates'],
  ['chat marks',()=>useChatMarks(['target']),'chatMarks'],
  ['child access',()=>useChildAccess('unknown-coordinator','target'),'childAccess'],
 ] as const;

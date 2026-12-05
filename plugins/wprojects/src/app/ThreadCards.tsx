@@ -17,7 +17,7 @@ import './thread-cards.css';
 import {useInteractionPlacement} from './interaction-placement';
 import {gitIcon,gitStage,holds,landed,NO_GIT,type GitFacts} from './git-state';
 import {GitIcon,GitReadout,LandingTrack} from './GitIcon';
-interface Props {resolve?:(threadId:string)=>Promise<void>;resolvedPaging?:{more:boolean;busy:boolean;load():void};totals?:GroupTotals;helperProgress?:HelperProgress;threads:readonly ProjectThread[];coordinatorId:string;plans:ThreadPlansResult;marks:Readonly<Record<string,boolean>>;outcomes?:Readonly<Record<string,OutcomeView>>;cutover?:number;projectId?:string;lastResults?:Readonly<Record<string,string>>;selectedThreadId?:string|null}
+interface Props {blockedRows?:ReadonlySet<string>;historyOnly?:boolean;stale?:boolean;resolve?:(threadId:string)=>Promise<void>;resolvedPaging?:{more:boolean;busy:boolean;load():void};totals?:GroupTotals;helperProgress?:HelperProgress;threads:readonly ProjectThread[];coordinatorId:string;plans:ThreadPlansResult;marks:Readonly<Record<string,boolean>>;outcomes?:Readonly<Record<string,OutcomeView>>;cutover?:number;projectId?:string;lastResults?:Readonly<Record<string,string>>;selectedThreadId?:string|null}
 export function ThreadCards(props:Props){
  const adapter=useAdapter(),open=adapter.useOpenThread(props.coordinatorId,props.projectId);
  const selectedThreadId=adapter.useCurrentThreadId?.() ?? null;
@@ -28,7 +28,7 @@ export function ThreadCards(props:Props){
  const stableResolve=useCallback((id:string)=>latestResolve.current?latestResolve.current(id):Promise.reject(new Error('Resolve unavailable')),[]);
  // Git facts for open task roots only; helpers are out of scope. A host thread without an environment has nothing to land;
  // an id the read has not answered (or a row whose environment is not known at all) stays unknown.
- const roots=props.threads.filter(r=>r.parentId===props.coordinatorId&&r.archivedAt==null&&props.marks[r.id]!==true);
+ const roots=props.historyOnly?[]:props.threads.filter(r=>r.parentId===props.coordinatorId&&r.archivedAt==null&&props.marks[r.id]!==true);
  const byEnvironment=adapter.useGitFacts(roots.flatMap(r=>r.environmentId?[r.environmentId]:[]));
  const gitFacts:Record<string,GitFacts>=Object.fromEntries(roots.map(r=>[r.id,r.environmentId===null?NO_GIT:r.environmentId?byEnvironment[r.environmentId]??UNKNOWN:UNKNOWN]));
  // Native clocks/revisions can change while every displayed fact stays identical.
@@ -37,7 +37,7 @@ export function ThreadCards(props:Props){
  const notes=useMemo(()=>rowNotes(buildPanel(props.coordinatorId,props.threads,props.marks,props.outcomes??{},props.lastResults??{},Date.now(),props.cutover)),[props.coordinatorId,props.threads,props.marks,props.outcomes,props.lastResults,props.cutover]);
  const ids=[props.coordinatorId,...props.threads.map(t=>t.id)];
  const signature=JSON.stringify({
-  ...props,selectedThreadId,marks:props.threads.filter(thread=>props.marks[thread.id]===true).map(thread=>thread.id),
+  ...props,selectedThreadId,blockedRows:ids.filter(id=>props.blockedRows?.has(id)),marks:props.threads.filter(thread=>props.marks[thread.id]===true).map(thread=>thread.id),
   // Freshness is evaluated here so the memoized view re-renders when background work goes quiet.
   threads:props.threads.map(({id,parentId,title,href,status,archivedAt,pinnedAt,createdAt,updatedAt,latestAttentionAt,isUnread,model,effort,serviceTier,queuedWork,backgroundCommands,backgroundAgents,backgroundActivityAt,hasPendingInteraction},i)=>({id,parentId,title,href,status,archivedAt,pinnedAt,createdAt,updatedAt:Math.floor(updatedAt/60000),latestAttentionAt,isUnread,model,effort,serviceTier,queuedWork,backgroundCommands,backgroundAgents,backgroundActivityAt:backgroundActivityAt&&Math.floor(backgroundActivityAt/60000),fresh:hasFreshBackgroundWork(props.threads[i]!),hasPendingInteraction})),
   outcomes:Object.fromEntries(Object.entries(props.outcomes??{}).map(([id,o])=>[id,{role:o.role,taskManaged:o.taskManaged}])),
@@ -64,14 +64,15 @@ const ThreadGroups=memo(function ThreadGroups(props:ViewProps){
   setBulk({busy:false,failed,total});
  };
  const ui=useSyncExternalStore(store.subscribe,store.get,store.get);
- const placement=useInteractionPlacement(boardEntries(coordinatorId,threads,plans,marks,props.helperProgress),entry=>entry.group);
+ const projected=boardEntries(coordinatorId,threads,plans,marks,props.helperProgress);
+ const placement=useInteractionPlacement(props.historyOnly?projected.map(entry=>({...entry,group:'resolved' as const})):projected,entry=>entry.group);
  // Ordinary order is held during interaction; current status and native pin placement win.
  const entries=placement.rows;
  // Section counts are rendered rows: exact only while the canonical Idle total covers every Idle row here.
  const idleExact=props.totals?.idle!==undefined&&props.totals.idle===entries.filter(e=>e.group==='idle').length;
  return <div className="wp-thread-groups" {...placement.handlers}>{SECTIONS.map(group=>{
   const idle=group==='stoppedEarly'||group==='finished';
-  const rows=entries.filter(e=>group==='pinned'?e.thread.pinnedAt!=null:e.thread.pinnedAt==null&&(idle?e.group==='idle'&&idleSection(e)===group:e.group===group));
+  const rows=entries.filter(e=>props.historyOnly?group==='resolved':group==='pinned'?e.thread.pinnedAt!=null:e.thread.pinnedAt==null&&(idle?e.group==='idle'&&idleSection(e)===group:e.group===group));
   const total=idle?(idleExact?rows.length:undefined):props.totals?.[group];
   if(group==='pinned')rows.sort((a,b)=>(b.thread.pinnedAt??0)-(a.thread.pinnedAt??0)||a.thread.id.localeCompare(b.thread.id));
   // Nothing left to land: a plan known to be fully done, and known git facts with no icon or a clean Merged.
@@ -112,9 +113,9 @@ function SubReadout({sub:{lead,title,detail}}:{sub:LiveSub}){
 }
 const subText=(sub:LiveSub)=>[sub.title,...sub.detail].filter(Boolean).join(' · ');
 type Scrub={at:'bar'|'dot'|'git';i:number};
-function ThreadRow(props:Props&{git?:GitFacts;notes?:Readonly<Record<string,string>>;thread:ProjectThread;members:ProjectThread[];liveMembers:ProjectThread[];signal?:ProjectThread;failedHelpers:ProjectThread[];group:Group;steps:RowStep[];progressKnown:boolean;variant?:IdleSection;open:(id:string,options:OpenThreadOptions)=>OpenOutcome;details:Readonly<Record<string,Partial<ProjectThread>>>}){
+export function ThreadRow(props:Props&{detailOnly?:boolean;git?:GitFacts;notes?:Readonly<Record<string,string>>;thread:ProjectThread;members:ProjectThread[];liveMembers:ProjectThread[];signal?:ProjectThread;failedHelpers:ProjectThread[];group:Group;steps:RowStep[];progressKnown:boolean;variant?:IdleSection;open:(id:string,options:OpenThreadOptions)=>OpenOutcome;details:Readonly<Record<string,Partial<ProjectThread>>>}){
  const {thread,members,group,steps,progressKnown,variant,open}=props;
- const adapter=useAdapter(),{ThreadRowMenu}=adapter;
+ const adapter=useAdapter(),ThreadRowMenu=props.stale||props.blockedRows?.has(thread.id)?undefined:adapter.ThreadRowMenu;
  // One readout state: a bar bucket, a live sub-process dot or the git icon.
  const [expanded,setExpanded]=useState(false),[error,setError]=useState(false),[scrub,setScrub]=useState<Scrub|null>(null);
  const activate=(id:string,target:OpenThreadOptions['target']='auto')=>{setError(false);const result=open(id,{title:members.find(m=>m.id===id)?.title,target,onError:()=>setError(true)});if(!result.opened)setError(true);return result.opened;};
@@ -135,11 +136,11 @@ function ThreadRow(props:Props&{git?:GitFacts;notes?:Readonly<Record<string,stri
  const memberLine=(id:string,label:string,status:RowStep['status'],text:string,chip?:string)=><button type="button" className="wp-helper-open" aria-label={label} aria-current={props.selectedThreadId===id?'location':undefined} title={label} {...threadRowButton(target=>activate(id,target),members.find(m=>m.id===id)?.href,()=>setError(true))}><Glyph state={status}/><span className="wp-step-text">{text}</span>{chip&&<span className="wp-helper-role">{chip}</span>}</button>;
  const content=<>
   <div className="wp-thread-line">
-   <button type="button" data-testid="row" data-thread-id={thread.id} className="wp-thread-open" aria-label={thread.title} aria-current={props.selectedThreadId===thread.id?'location':undefined} title={thread.title} {...threadRowButton(target=>activate(thread.id,target),thread.href,()=>setError(true))}>
+   {!props.detailOnly&&<button type="button" data-testid="row" data-thread-id={thread.id} className="wp-thread-open" aria-label={thread.title} aria-current={props.selectedThreadId===thread.id?'location':undefined} title={thread.title} {...threadRowButton(target=>activate(thread.id,target),thread.href,()=>setError(true))}>
     {variant==='stoppedEarly'?<StoppedMark/>:<StatusMark state={group==='idle'?'ready':group} size={14}/>}
     <span className="wp-thread-title" data-testid="row-title">{thread.title}</span>
     {thread.isUnread&&group!=='unread'&&group!=='resolved'&&<span role="img" className="wp-thread-unread" aria-label={t('rows.unread')}/>}
-   </button>
+   </button>}
    {finished?<>{gitEl}<span className="wp-finished-meta">{[progressKnown&&total>0?`${done}/${total}`:undefined,ageText].filter(Boolean).join(' · ')}</span></>
    :<div className="wp-thread-line2">{steps.length>0||live.length>0?<button type="button" className="wp-thread-metrics wp-progress-toggle" aria-label={t('rows.toggle',{title:thread.title})} aria-expanded={expanded} onClick={()=>setExpanded(!expanded)} onPointerLeave={()=>setScrub(null)}>
      {total>0?<span className={'wp-row-progress wp-progress-'+group} aria-label={progressKnown?t('rows.progress',{done,total}):t('plans.loading')}>
@@ -157,5 +158,6 @@ function ThreadRow(props:Props&{git?:GitFacts;notes?:Readonly<Record<string,stri
 
   {error&&<p role="alert" data-testid="row-error">{t('task.openError')}</p>}
  </>;
- return <div data-unread={group!=='resolved'&&thread.isUnread||undefined} className={'wp-thread-card wp-row-'+group+(variant?' wp-row-'+variant:'')} data-open={thread.id===props.selectedThreadId||undefined} data-testid="thread-card" data-thread-id={thread.id} data-attention={group==='needsYou'?'needs_input':group==='failed'?'failed':'none'} data-git-hold={hold||undefined}>{ThreadRowMenu?<ThreadRowMenu threadId={thread.id} name={thread.title} archived={thread.archivedAt!=null} resolveLabel={hold?t('git.resolveAnyway'):undefined} onOpen={()=>activate(thread.id)}>{content}</ThreadRowMenu>:content}</div>;
+ if(props.detailOnly)return content;
+ return <div data-unread={group!=='resolved'&&thread.isUnread||undefined} className={'wp-thread-card wp-row-'+group+(variant?' wp-row-'+variant:'')} data-open={thread.id===props.selectedThreadId||undefined} data-testid="thread-card" data-thread-id={thread.id} data-attention={group==='needsYou'?'needs_input':group==='failed'?'failed':'none'} data-git-hold={hold||undefined}>{ThreadRowMenu?<ThreadRowMenu threadId={thread.id} projectId={props.projectId} name={thread.title} archived={thread.archivedAt!=null} resolveLabel={hold?t('git.resolveAnyway'):undefined} onOpen={()=>activate(thread.id)}>{content}</ThreadRowMenu>:content}</div>;
 }

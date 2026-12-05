@@ -1,6 +1,8 @@
 import { describe, expect, it, vi } from 'vitest';
-import { ResolutionService } from './resolution';
+import { ResolutionService, SharedReadError } from './resolution';
 import { Protocol } from './protocol';
+import { taskRpc } from './rpc-tasks';
+import type { ServerCtx } from './server-context';
 import type { ServerAdapter, ThreadInfo, ThreadMetadata } from '../types';
 import type { BrainStore } from './brain';
 
@@ -67,7 +69,7 @@ describe('recursive resolution', () => {
     const f=fixture();f.metadata.parent={resolved:true,closeReason:'quiet',closedAt:7,verifiedCloseId:'op'};
     vi.mocked(f.adapter.pendingRequests).mockResolvedValue([{id:'approval',kind:'approval'}]);
     expect(await f.service.read('parent','p','coord')).toMatchObject({resolved:false,pending:true});
-    expect(f.adapter.patchMetadata).toHaveBeenCalledWith('parent',expect.objectContaining({resolved:false,reopenedAt:expect.any(Number)}),expect.arrayContaining(['closeReason','closedAt','verifiedCloseId']));
+    expect(f.adapter.patchMetadata).toHaveBeenCalledWith('parent',expect.objectContaining({resolved:false,reopenedAt:expect.any(Number)}),expect.arrayContaining(['closeReason','closedAt','verifiedCloseId']),{rootId:'parent',projectId:'p'});
   });
   it('an archived reopen restores the environment before clearing its verified binding', async () => {
     const f=fixture();f.rows[0]!.archivedAt=9;f.metadata.parent={resolved:true,closeReason:'quiet',closedAt:7,verifiedCloseId:'op'};
@@ -141,4 +143,31 @@ it.each([false,true])('C6 resolve hook closes real markers across reopen, fail-v
   expect((await o.undecided('p','grandchild')).total).toBe(0);
   await f.service.set('deep',false);
   expect((await o.undecided('p','grandchild')).total).toBe(fail?1:0);
+});
+
+it.each([true,false])('checks the clicked project against stock directly before the owner write (resolve=%s)', async resolved=>{
+  const f=fixture(true);
+  // The plugin index still contains A's standalone. Stock moved it to B after
+  // the click. Reading only the index in the resolution lane would accept A.
+  f.rows.splice(1);
+  f.metadata.parent={resolved:!resolved};
+  const get=vi.fn(async()=>({id:'parent',projectId:'other'}));
+  const protocol=new Protocol(f.adapter,f.brain,async()=>null);
+  const ctx={bb:{sdk:{threads:{get}}},adapter:f.adapter,brain:f.brain,protocol} as unknown as ServerCtx;
+  await expect(taskRpc(ctx).setResolved({threadId:'parent',resolved,projectId:'p'}))
+    .rejects.toThrow('Thread project changed');
+  expect(get).toHaveBeenCalledWith({threadId:'parent'});
+  expect(f.adapter.markResolved).not.toHaveBeenCalled();
+  expect(f.adapter.prepareReopen).not.toHaveBeenCalled();
+});
+
+it.each(['metadataBatch','transitionKey'] as const)('preserves the source of a shared %s failure',async source=>{
+  const {adapter,service}=fixture();
+  const cause=Error('read unavailable');
+  adapter.metadataBatch=async()=>({});
+  if(source==='metadataBatch')adapter.metadataBatch=async()=>{throw cause;};
+  else adapter.kvGet=async()=>{throw cause;};
+  const result=service.batch(['child','unrelated']);
+  await expect(result).rejects.toBeInstanceOf(SharedReadError);
+  await expect(result).rejects.toMatchObject({message:source+' failed: read unavailable',cause});
 });

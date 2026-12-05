@@ -3,16 +3,16 @@ import { useLayoutEffect, type RefObject } from 'react';
 
 // Header and panel are separate React roots. Requests expire instead of surviving navigation.
 const listeners = new Set<() => void>();
-let pending: {id: string; kind: 'open' | 'focus'; threadId?:string} | undefined;
+let pending: {id: string; kind: 'open' | 'focus'; threadId?:string;unavailable?:()=>void} | undefined;
 let expiry: ReturnType<typeof setTimeout> | undefined;
-function request(id: string, kind: 'open' | 'focus', threadId?:string) {
+function request(id: string, kind: 'open' | 'focus', threadId?:string,unavailable?:()=>void) {
   clearTimeout(expiry);
-  pending = {id, kind, threadId};
-  expiry = setTimeout(() => { pending = undefined; }, 2000);
+  pending = {id, kind, threadId, unavailable};
+  expiry = setTimeout(() => { const expired=pending;pending=undefined;expired?.unavailable?.(); }, 2000);
   listeners.forEach(listener => listener());
 }
 export function requestAgentsFocus(coordinatorId: string) { request(coordinatorId, 'focus'); }
-export function requestAgentsPanel(coordinatorId: string, threadId?:string) { request(coordinatorId, 'open',threadId); }
+export function requestAgentsPanel(coordinatorId: string, threadId?:string, unavailable?:()=>void) { request(coordinatorId, 'open',threadId,unavailable); }
 export function useAgentsPanelOpen(coordinatorId: string | undefined, open: () => boolean, threadId?:string) {
   useLayoutEffect(() => {
     let frame: number | undefined;

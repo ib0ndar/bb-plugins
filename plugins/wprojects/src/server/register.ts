@@ -8,7 +8,7 @@ import type {WorkOutcomePort} from "./work-outcome-port";
 import { KV_KEYS, type ServerAdapter } from "../types";
 import { markDirectionCutover } from "./direction-cutover";
 import type { BbPluginApi } from "@get-bb/plugin-sdk";
-import { createServerAdapter, serverRuntime, defineSettings, shellRuntime, completionBridge } from "../bb-adapter-server";
+import { createServerAdapter, serverRuntime, defineSettings, shellRuntime, completionBridge, attentionRuntime, continuationSender } from "../bb-adapter-server";
 import { BrainStore } from "./brain";
 import { Protocol } from "./protocol";
 import { transitionKey } from "./coordinator";
@@ -32,6 +32,10 @@ import { threadRow } from "./thread-row";
 import { JournalEvents } from "./journal-events";
 import { createStartupRecovery } from "./startup-recovery";
 import { loadDeliveryKey } from "./delivery-descriptor";
+import { createAttentionService } from "./attention/service";
+import { createSdkHost } from "./attention/host";
+import { createJudge } from "./attention/judge";
+import { DEFAULT_JUDGE_ENDPOINT, JUDGE_MODEL } from "./attention/contract";
 
 export async function registerServer(bb: BbPluginApi, workOutcomes?: (adapter:ServerAdapter)=>WorkOutcomePort|undefined): Promise<void> {
   if(!workOutcomes)throw new Error("WProjects router requires workOutcomes: wire the canonical 2a read port before registration");
@@ -202,8 +206,46 @@ export async function registerServer(bb: BbPluginApi, workOutcomes?: (adapter:Se
     storageRoot: id => adapter.threadStorageRoot(id),
   });
   const reads = createProjectReads({ adapter, runtime, brain, protocol, reconcile, labelNotice: labels.notice, recoverCoordinator: (id, coordinatorId) => recovery.forCoordinator(id, coordinatorId), board });
-  const ctx: ServerCtx = { bb, adapter, runtime, brain, protocol, shell, sourceFiles, library, ...reads };
+  // Attention: Nudger's engine folded in. It judges a stopped ending and continues it only when the
+  // judge says the work simply stopped; see spec/nudge-engine-s1/notes.md.
+  const attentionSettings = bb.settings.define({
+    attentionEnabled: { type: 'boolean', label: 'Attention / automatic continuation', default: false,
+      description: 'Send "please continue" when the judge reads a stopped ending as unfinished work. Off: endings are not judged and nothing is sent.' },
+    attentionApiKey: { type: 'string', label: 'Attention / judge API key', secret: true,
+      description: 'A System One compatible provider key. Saving a key does not turn continuation on by itself.' },
+    attentionEndpoint: { type: 'string', label: 'Attention / judge endpoint', default: DEFAULT_JUDGE_ENDPOINT,
+      description: 'POST target that answers with typed decisions. TypeSafe: https://api.typesafe.ai/v1/systemone · OpenRouter: https://openrouter.ai/api/alpha/decisions' },
+    attentionModel: { type: 'string', label: 'Attention / judge model', default: JUDGE_MODEL,
+      description: 'Model id sent with every request. TypeSafe: jev-1.13.0 · OpenRouter: typesafe/jev-1.13, liquid/d1-ultra' },
+  });
+  let attentionJudge: ReturnType<typeof createJudge> | null = null;
+  const loadAttentionJudge = async () => {
+    const config = await attentionSettings.get();
+    attentionJudge = config.attentionApiKey
+      ? createJudge({ apiKey: config.attentionApiKey, endpoint: config.attentionEndpoint, model: config.attentionModel })
+      : null;
+  };
+  void loadAttentionJudge().catch(runtime.logError);
+  const attentionHost = createSdkHost({
+    threads: attentionRuntime(bb),
+    // The continuation leaves through the adapter's own typed send: a plugin delivery keyed to the
+    // ending, never a steering `auto` send, with the admission re-made at dispatch.
+    send: continuationSender(bb),
+    kv: { get: key => adapter.kvGet(key), set: (key, value) => adapter.kvSet(key, value), delete: key => adapter.kvDelete(key), list: (prefix = '') => adapter.kvList(prefix) },
+    settings: { get: async () => { const config = await attentionSettings.get(); return { enabled: config.attentionEnabled, typesafeApiKey: config.attentionApiKey, apiEndpoint: config.attentionEndpoint, model: config.attentionModel }; } },
+    ownPluginId: bb.pluginId,
+    log: message => bb.log.info(message),
+  });
+  const attention = createAttentionService({ host: attentionHost, judge: () => attentionJudge }, runtime.logError);
+  attentionSettings.onChange((next, previous) => {
+    if (next.attentionEnabled !== previous.attentionEnabled) attention.settingsChanged();
+    void loadAttentionJudge().catch(runtime.logError);
+  });
+  const ctx: ServerCtx = { bb, adapter, runtime, brain, protocol, shell, sourceFiles, library, attentionHost, ...reads };
   adapter.registerRpc({ ...taskRpc(ctx), ...projectRpc(ctx), ...profileRpc(ctx) });
   registerCli(ctx);
+  bb.events.on('thread.idle', ({ thread }) => { void attention.observeIdle(thread.id); });
+  bb.background.service('wprojects-attention-v1', { start: attention.start });
+  runtime.dispose(attention.dispose);
   bb.log.info('wprojects-startup factory-ready');
 }

@@ -52,7 +52,7 @@ export const strings = {
   "task.statusError": "Some statuses are unavailable. Open a task or retry.",
   "task.checking": "Checking task status…", "task.unavailable": "Status unavailable",
   "task.doneTitle": "All tasks done", "task.doneHint": "Ask Project chat for another task, or reopen a task.",
-  "task.refreshing": "Last known tasks; refreshing…", "task.refreshError": "Couldn’t refresh tasks. Showing last known tasks.",
+  "task.refreshing": "Last known tasks; refreshing…", "task.refreshError": "Couldn't refresh threads",
   "task.archiveError": "Couldn’t load archived tasks. This list is incomplete.", "task.retry": "Retry",
   "task.loadError": "Couldn’t load the tasks.", "task.loading": "Loading tasks…",
 
@@ -153,7 +153,6 @@ export const strings = {
   "navigation.unarchiveChatError": "Could not unarchive this chat. Try again.",
   "navigation.resolvedChat": "Resolved",
   "resolve.verb": "Resolve",
-  "resolve.headerVerb": "Mark resolved",
   "resolve.reopen": "Reopen",
   "resolve.retry": "Retry",
   "resolve.blockedRunning": "Finish current work first",

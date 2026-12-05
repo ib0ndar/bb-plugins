@@ -4,15 +4,18 @@ import { transitionKey } from "./coordinator";
 import { ResolutionRefusal } from "./resolution";
 import { RpcRefusal } from "./rpc-refusal";
 import type { RpcHandlers, ServerCtx } from "./server-context";
-import { agentActivityReader, threadExecutionDetails, readBoardArchive, stateWire } from "../bb-adapter-server";
+import { agentActivityReader, verifyResolutionProject, threadExecutionDetails, readBoardArchive, stateWire } from "../bb-adapter-server";
 import { TOOL_NAMES, type KnownSections, type ProjectState, type ProjectStateAnswer } from "../types";
 import { stateAnswer } from "./state-versions";
+import { displayObservedEnding } from "./attention/display";
+import { listRecords } from "./attention/store";
+import type { DisplayObservation } from "./attention/host";
 import { readNativePlans } from "./native-plan-read";
 
-type TaskKeys = "boardArchive" | "threadPlans" | "agentActivity" | "createDirection" | "reportAt" | "threadDetails" | "chatMarks" | "taskGates" | "taskGate" |
+type TaskKeys = "judgedEndings" | "boardArchive" | "threadPlans" | "agentActivity" | "createDirection" | "reportAt" | "threadDetails" | "chatMarks" | "taskGates" | "taskGate" |
   "setResolved" | "acceptResult" | "returnResult" | "coordinatorIdentity" | "childAccess" | "cardTarget" | "state" | "projectState" | "setPaused" | "restart";
 
-export function taskRpc({ bb, adapter, runtime, brain, protocol, state, projectState, context }: ServerCtx): Pick<RpcHandlers, TaskKeys> {
+export function taskRpc({ bb, adapter, runtime, brain, protocol, state, projectState, context, attentionHost }: ServerCtx): Pick<RpcHandlers, TaskKeys> {
   const readActivity = agentActivityReader(bb);
   function answered<S extends ProjectState | null>(rpc: 'state' | 'projectState', built: S, known: KnownSections | undefined) {
     const { answer, kind, bytes, ms } = stateAnswer(built, known, stateWire);
@@ -21,12 +24,44 @@ export function taskRpc({ bb, adapter, runtime, brain, protocol, state, projectS
     return answer as S extends null ? ProjectStateAnswer | null : ProjectStateAnswer;
   }
   return {
+    judgedEndings: async ({threadIds,expectedClocks}) => {
+      const facts: Record<string,import('../thread-turn').JudgedEnding> = {};
+      const unavailable = new Set<string>();
+      if (!attentionHost) return {facts, unavailable: threadIds};
+      const observations = new Map<string,Extract<DisplayObservation,{status:'ready'}>>();
+      for (const id of new Set(threadIds)) {
+        const observation = await attentionHost.observeDisplay(id);
+        if (observation.status === 'unavailable') { unavailable.add(id); continue; }
+        if (observation.status === 'excluded') continue;
+        const expected = expectedClocks?.[id];
+        if (expected && (expected.attentionAt !== observation.attentionAt ||
+            expected.statusChangedAt !== undefined && expected.statusChangedAt !== observation.statusChangedAt)) {
+          unavailable.add(id);
+          continue;
+        }
+        if (observation.ending && observation.messageAt === undefined) { unavailable.add(id); continue; }
+        observations.set(id,observation);
+      }
+      const records = new Map((await listRecords(attentionHost.kv,[...observations.keys()],unavailable)).map(row=>[row.threadId,row]));
+      for (const [id,observation] of observations) {
+        if (unavailable.has(id)) continue;
+        const record = records.get(id);
+        if (record?.lastEnding && (record.lastEnding.messageRevision > observation.historySeq ||
+            record.lastEnding.runId === observation.runId && observation.message && record.lastEnding.messageRevision > observation.message.revision)) {
+          unavailable.add(id);
+          continue;
+        }
+        const fact = displayObservedEnding(record, observation, observation.messageAt ?? 0, observation.attentionAt);
+        if (fact) facts[id] = fact;
+      }
+      return {facts, unavailable:[...unavailable]};
+    },
     boardArchive: async ({coordinatorId,offset,limit}) => {
       const coordinator=await (adapter.getThreadIdentity?.(coordinatorId)??adapter.getThread(coordinatorId));
       if(!coordinator||!brain.isEnabled(coordinator.projectId))throw new RpcRefusal('conflict','Project unavailable');
       const config=await brain.read(coordinator.projectId,false);
       if(config.coordinatorThreadId!==coordinatorId)throw new RpcRefusal('conflict','Coordinator changed');
-      return {rows:await readBoardArchive(bb,coordinator.projectId,coordinatorId,offset,limit)};
+      return {rows:await readBoardArchive(bb,coordinator.projectId,offset,limit)};
     },
     agentActivity: async ({threadIds}) => ({activity: await readActivity(threadIds)}),
     // Owner UI only: the same managed spawn path and caps as the coordinator's tool, marked createdBy owner (soft boundary: the SDK
@@ -76,7 +111,12 @@ export function taskRpc({ bb, adapter, runtime, brain, protocol, state, projectS
     taskGate: ({threadId, projectId, coordinatorId}) => protocol.observe(() => protocol.resolution.read(threadId, projectId, coordinatorId)),
     setResolved: ({threadId, resolved, projectId, coordinatorId}) => protocol.resolveThread(threadId,async () => {
       // An expected refusal (running descendant, pending request) reaches the owner as a conflict with its reason, not a 500.
-      const note = await protocol.setResolved(threadId, resolved, projectId, coordinatorId)
+      const guard = projectId ? {
+        scope:{rootId:threadId,projectId},
+        beforeWrite:(id:string)=>verifyResolutionProject(bb,threadId,id,projectId),
+        written:()=>{},
+      } : undefined;
+      const note = await protocol.setResolved(threadId, resolved, projectId, coordinatorId, undefined, guard)
         .catch(error => { throw error instanceof ResolutionRefusal ? new RpcRefusal('conflict', error.message) : error; });
       const gate = await protocol.resolution.read(threadId, projectId, coordinatorId);
       return note ? { ...gate, notice: note } : gate;

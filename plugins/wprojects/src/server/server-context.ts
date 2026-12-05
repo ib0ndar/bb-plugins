@@ -18,6 +18,7 @@ export interface ProjectReads {
 }
 
 export interface ServerCtx extends ProjectReads {
+  attentionHost?: import("./attention/host").SdkAttentionHost;
   bb: BbPluginApi;
   adapter: ReturnType<typeof createServerAdapter>;
   runtime: ReturnType<typeof serverRuntime>;

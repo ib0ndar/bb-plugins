@@ -82,7 +82,7 @@ it.each([
  render(withAdapter(adapter,<Overview coordinatorId="coord"/>));
  const resolved=screen.getByRole('button',{name:/Resolved/});if(resolved.getAttribute('aria-expanded')==='false')fireEvent.click(resolved);
  const visible=()=>screen.getByTestId('group-resolved').querySelectorAll('[data-testid="thread-card"]').length;
- const pinned=()=>screen.getByTestId('group-pinned').querySelector('[data-group-heading]')!.textContent;
+ const pinned=()=>screen.getByRole('region',{name:'Continuing without you'}).querySelector('[data-group-heading]')!.textContent;
  await waitFor(()=>expect(pager.get().rows).toHaveLength(5));expect(visible()).toBe(5);
  for(const count of [10,15]){fireEvent.click(screen.getByText('Load 5 more'));await waitFor(()=>expect(visible()).toBe(count));}
  expect(reads).toEqual([[0,5]]);expect(pinned()).not.toContain('•');
@@ -108,5 +108,5 @@ it.each([
  }
  expect(exhaustedRead).toBe(true);expect(pager.get().more).toBe(false);expect(pager.get().rows).toHaveLength(35);
  expect(screen.queryByText('Load 5 more')).toBeNull();expect(screen.queryByText('Total unknown')).toBeNull();
- if(canonical)expect(pinned()).toContain('• 1');
+ expect(pinned()).toBe('Continuing without you');
 });

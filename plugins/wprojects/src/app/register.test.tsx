@@ -5,7 +5,7 @@ import { loadPluginApp } from "@get-bb/plugin-sdk/testing/app";
 import { OVERVIEW_TAB_ID, THREAD_DIRECTIVE } from "../types";
 
 describe("app registration", () => {
-  it("registers the fixed Overview tab, the per-thread tab, the card directive and the header chip", async () => {
+  it("registers the fixed Overview tab, the per-thread tab, the card directive and native menu items", async () => {
     const app = await loadPluginApp(() => import("./index"));
     const tabs = app.tabs.map((tab) => ({ id: tab.id, availability: tab.availability, kind: tab.context.kind, title: tab.title }));
     expect(app.navPanels.map(p=>p.id)).toEqual(['projects']);
@@ -21,6 +21,6 @@ describe("app registration", () => {
     expect(app.icons.map(icon => icon.name)).toContain("wprojects/threads-list");
     expect(app.messageDirectives.map((d) => d.id)).toEqual([THREAD_DIRECTIVE]);
     expect(app.messageActions.map((a) => [a.id,a.title])).toEqual([["report","Open report"]]);
-    expect(app.threadActions.map((a) => [a.id,a.placement])).toEqual([["needs-you","header"],["needs-you-chat","menu"],["appearance","menu"]]);
+    expect(app.threadActions.map((a) => [a.id,a.placement])).toEqual([["needs-you-chat","menu"],["appearance","menu"]]);
   });
 });

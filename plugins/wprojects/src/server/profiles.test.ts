@@ -79,8 +79,8 @@ describe("profile schema and live verdicts", () => {
     // A failed model read while bb reports the provider available (live: acp-mwapi).
     expect(profileExclusion(row(), [row()], providers.map(p => ({ ...p, state: "models-failed" as const, loadError: { code: "failed", message: "failed" }, models: [] }))))
       .toMatchObject({ code: "models-failed:failed", reason: "Provider codex model read failed: failed." });
-    expect(profileExclusion(row(), [row()], providers.map(p => ({ ...p, state: "models-failed" as const, loadError: { code: "auth_required", message: "Sign in with kira login" }, models: [] }))))
-      .toMatchObject({ code: "models-failed:auth_required", reason: "Provider codex model read failed: auth_required (Sign in with kira login)." });
+    expect(profileExclusion(row(), [row()], providers.map(p => ({ ...p, state: "models-failed" as const, loadError: { code: "auth_required", message: "Sign in with assistant login" }, models: [] }))))
+      .toMatchObject({ code: "models-failed:auth_required", reason: "Provider codex model read failed: auth_required (Sign in with assistant login)." });
     expect(validateProfile(row("a", { fallback: ["b"] }), [row(), row("b", { explicitOnly: true })], providers)).toBeNull();
   });
   it("rereads file edits, recomputes verdicts; caches provider data until a catalog pass; validate bypasses", async () => {

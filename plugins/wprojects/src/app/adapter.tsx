@@ -11,6 +11,11 @@ export type ResolvedMarksExt = ResolvedMarks & {
   /** Reads the marks again now (the "Try again" of the marks banner). */
   verified?: Readonly<Record<string,boolean>>;
   unavailable?: readonly string[];
+  /** Individual refusals returned by a successful taskGates response. */
+  boardStatus?: ResolvedMarks["status"];
+  rowErrors?: readonly string[];
+  families?: import("./marks-store").GateFamilies;
+  pending?: readonly string[];
   notices?: Readonly<Record<string, string>>;
   refresh(): Promise<void>;
 };
@@ -31,6 +36,8 @@ export interface ThreadTabDef {
 export type ThreadCardComponentProps = ThreadCardProps & { coordinatorId?: string };
 
 export interface AppAdapterExt extends AppAdapter {
+  useBoardMembers?(projectId:string|undefined): {threads:readonly import('../types').ProjectThread[];status:'loading'|'error'|'ready';updating?:boolean;refresh?():void};
+  useJudgedEndings?(threads:readonly import('../types').ProjectThread[]): {data:Readonly<Record<string,import('../thread-turn').JudgedEnding>>;status:'loading'|'error'|'ready';refresh?():Promise<void>};
   useBoardArchive?(coordinatorId:string):Pick<ReturnType<import('./resolved-pages').ResolvedPages['get']>,'rows'|'more'|'busy'|'error'>&Partial<Pick<ReturnType<import('./resolved-pages').ResolvedPages['get']>,'target'|'category'>>&{morePage(target?:number):void|boolean|Promise<boolean>;reload():void};
   useCardState(coordinatorId:string,thread:import("../types").ProjectThread|undefined,marks:ResolvedMarksExt,threads:readonly import("../types").ProjectThread[]): import("./card-state").CardStateResult;
   /** Native route state, never the last requested target. */
@@ -44,7 +51,7 @@ export interface AppAdapterExt extends AppAdapter {
   /** bb's own thread menu around one row; optional so a fake adapter may omit it. */
   ThreadAppearance?: ComponentType<{threadId:string;size?:number;projectId?:string}>;
   /** `resolveLabel` rewords the row's own Resolve action (never Reopen or Retry); the action itself is unchanged. */
-  ThreadRowMenu?: ComponentType<{ threadId: string; name: string; archived?: boolean; resolveLabel?: string; onOpen?: () => void; children: import("react").ReactNode }>;
+  ThreadRowMenu?: ComponentType<{ threadId: string; projectId?:string; name: string; archived?: boolean; resolveLabel?: string; onOpen?: () => void; children: import("react").ReactNode }>;
   /** Git facts by environment id for the Task Board git icon; an id without an entry is unknown. */
   useGitFacts(environmentIds: readonly string[]): Readonly<Record<string, import("./git-state").GitFacts>>;
   useAgentActivity?(ids: readonly string[]): Readonly<Record<string, import('../server/agent-activity').AgentActivity>>;

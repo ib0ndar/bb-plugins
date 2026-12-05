@@ -3,6 +3,7 @@ import {createElement, useEffect, useState} from 'react';
 import {act, cleanup, fireEvent, render, renderHook, screen} from '@testing-library/react';
 import {afterEach, expect, it, vi} from 'vitest';
 import {projectPresentation} from './app/project-presentation';
+import {useTasksReadPolicy} from './app/tasks-read-policy';
 import {projectFacts} from './app/project-facts';
 const sdk=vi.hoisted(()=>({visible:true,connection:'connected',calls:vi.fn(),listeners:new Set<()=>void>(),context:{threadId:'host',projectId:'tasks-project'},sidebar:{} as any,sidebarHook:undefined as undefined|((options:any)=>any),plans:undefined as any,steps:undefined as any}));
 vi.mock('@get-bb/plugin-sdk/app',async original=>({...await original<typeof import('@get-bb/plugin-sdk/app')>(),
@@ -10,7 +11,7 @@ vi.mock('@get-bb/plugin-sdk/app',async original=>({...await original<typeof impo
   useRealtime:(_channel:unknown,callback:()=>void)=>useEffect(()=>{sdk.listeners.add(callback);return()=>{sdk.listeners.delete(callback);};},[callback]),
   useRealtimeConnectionState:()=>sdk.connection,
 }));
-import {appAdapter, resetMarksStore} from './bb-adapter-app';
+import {appAdapter, resetMarksStore, useOverviewCoordinator} from './bb-adapter-app';
 const project={id:'tasks-project',name:'Tasks',enabled:true,coordinatorId:'coordinator',coordinatorStatus:'ready',transition:false,canCancelTransition:false,presentation:{version:1,icon:'Folder',color:'rose'},presentationVersion:'one'} as const;
 function setup() {
   sdk.visible=true;sdk.connection='connected';sdk.context={threadId:'host',projectId:project.id};
@@ -81,4 +82,24 @@ it('retains loaded archive display while route and pane identity temporarily dis
  sdk.visible=false;view.rerender(createElement(registration.component,{threadId:'cold-one',environment:null}));sdk.calls.mockClear();await advance(125000);expect(heavy()).toEqual([]);
  sdk.visible=true;view.rerender(createElement(registration.component,{threadId:'cold-two',environment:null}));await advance(1000);expect(screen.getByTestId('archived')).toBe(node);
  sdk.visible=false;sdk.context={threadId:'foreign',projectId:'foreign-project'};view.rerender(createElement(registration.component,{threadId:'foreign',environment:null}));await advance(1);expect(screen.queryByTestId('archived')).toBeNull();
+});
+
+it('keeps a previously open board recoverable when the project file also breaks identity discovery',async()=>{
+  vi.useFakeTimers();setup();
+  function Body(){
+    const policy=useTasksReadPolicy();
+    return createElement('button',{onClick:policy.retryIdentity},policy.active?'ready':'retry');
+  }
+  const registration=register(Body);
+  function Host(){
+    return useOverviewCoordinator('host')?createElement(registration.component,{threadId:'host'}):null;
+  }
+  render(createElement(Host));await advance(1000);
+  expect(screen.getByText('ready')).toBeTruthy();
+  sdk.calls.mockImplementation(async()=>({...project,coordinatorId:null,coordinatorStatus:'unavailable'}));
+  await act(async()=>{sdk.listeners.forEach(callback=>callback());});await advance(1);
+  const retry=screen.getByText('retry');sdk.calls.mockClear();sdk.calls.mockResolvedValue(project);
+  fireEvent.click(retry);await advance(1);
+  expect(screen.getByText('ready')).toBeTruthy();
+  expect(sdk.calls.mock.calls.map(([method])=>method)).toEqual(['project']);
 });

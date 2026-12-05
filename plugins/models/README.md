@@ -86,7 +86,7 @@ providers, and each request's candidates and refused attempts in WProjects' orde
 
 ## Page (S2, editor S3)
 
-Settings → Plugins → Models, read-only. Owner pick A + Needs attention (`qst_4ksk3ei3sj`): scope selector, status chips,
+Settings → Plugins → Models, read-only. Owner pick A + Needs attention: scope selector, status chips,
 the mirror banner, a Needs-attention block (excluded cards, failed providers, an unreadable source, the cache line;
 hidden when empty), tabs Providers / Cards / Packs, the cards table grouped Ready / Excluded / Disabled with a detail
 pane, and the import preview with **Confirm import** (S3: enabled unless a source is unreadable or a conflict is unchosen). Opening the page and returning to it

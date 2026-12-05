@@ -6,10 +6,12 @@ import {t} from './strings';
 export type HelperProgress=Readonly<Record<string,'result'|'failure'>>;
 export interface RowStep extends Omit<PlanStepView,'status'> {threadId:string;helper:boolean;status:PlanStepStatus|'skipped'}
 /** One presentation list owns both the expanded rows and their progress totals.
- * Actor is display text, never an executor identity. Native plans stay untouched. */
-export function rowSteps(members:readonly (Pick<ProjectThread,'id'|'title'|'status'|'archivedAt'>&Partial<Pick<ProjectThread,'queuedWork'|'backgroundCommands'|'backgroundAgents'|'hasPendingInteraction'>>)[],plans:Readonly<Record<string,ThreadPlanView>>,marks:Readonly<Record<string,boolean>>,helperProgress:HelperProgress={}):RowStep[]{
- const root=members[0],rootClosed=!!root&&(root.archivedAt!=null||marks[root.id]===true);
- return members.flatMap<RowStep>((thread,index)=>{
+ * Actor is display text, never an executor identity. Native plans stay untouched.
+ * The default retains the root-first contract for legacy callers. */
+export function rowSteps(members:readonly (Pick<ProjectThread,'id'|'title'|'status'|'archivedAt'>&Partial<Pick<ProjectThread,'queuedWork'|'backgroundCommands'|'backgroundAgents'|'hasPendingInteraction'>>)[],plans:Readonly<Record<string,ThreadPlanView>>,marks:Readonly<Record<string,boolean>>,helperProgress:HelperProgress={},rootId=members[0]?.id):RowStep[]{
+ const root=members.find(thread=>thread.id===rootId),rootClosed=!!root&&(root.archivedAt!=null||marks[root.id]===true);
+ const ordered=root&&root!==members[0]?[root,...members.filter(thread=>thread.id!==rootId)]:members;
+ return ordered.flatMap<RowStep>(thread=>{
   const plan=plans[thread.id],items=plan?.current?.items??[],stale=plan?.current?.staleSince!==undefined;
   const closed=thread.archivedAt!=null||marks[thread.id]===true;
   const attention=plan?.ownAttention;
@@ -18,7 +20,7 @@ export function rowSteps(members:readonly (Pick<ProjectThread,'id'|'title'|'stat
   const terminal=thread.status==='idle'&&thread.queuedWork!=='waiting'&&!thread.backgroundCommands&&!thread.backgroundAgents&&!thread.hasPendingInteraction?helperProgress[thread.id]:undefined;
   const state:PlanStepStatus=attention==='needs_input'&&!closed?'needs_input':failed||terminal==='failure'?'failed':terminal==='result'?'completed':closed&&plan?'completed':active?'in_progress':items.length&&items.every(s=>s.status==='completed')?'completed':'pending';
   // A closed helper without proof or a readable plan is history, never open work.
-  if(index>0)return [{id:'helper:'+thread.id,threadId:thread.id,helper:true,text:thread.title,status:(rootClosed||closed&&!plan)&&thread.status==='idle'&&state!=='completed'&&state!=='failed'?'skipped':state,interactionIds:plan?.attentionInteractionIds??[]}];
+  if(thread.id!==rootId)return [{id:'helper:'+thread.id,threadId:thread.id,helper:true,text:thread.title,status:(rootClosed||closed&&!plan)&&thread.status==='idle'&&state!=='completed'&&state!=='failed'?'skipped':state,interactionIds:plan?.attentionInteractionIds??[]}];
   return items.map(step=>{
    // Native anchors and current execution errors can outlive the saved plan.
    // Preserve only their bound/current step, never recolour unrelated history.

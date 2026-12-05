@@ -1,3 +1,4 @@
+import {eligibleJudgedThreadIds, type JudgedEnding} from './thread-turn';
 import type {StateReadCaller,StateRecoveryCause} from './state-read-caller';
 import {ArchiveFailure} from './app/resolved-pages';
 import {projectStateOwner} from './app/project-state-owner';
@@ -5,6 +6,7 @@ import {TasksReadProvider, useTasksReadPolicy} from "./app/tasks-read-policy";
 import {boardCardView} from "./app/card-state";
 import {aggregateStatusBadge,aggregateStatusLabel,projectFacts} from "./app/project-facts";
 import { coveredPlans, threadGraph, unavailablePlans } from './app/thread-plans';
+import { createMembershipRead } from './app/thread-membership';
 import type { ThreadPlansResult } from './app/thread-plans';
 import { parseViewSettings } from "./app/views";
 import { requestAgentsFocus, requestAgentsPanel, useAgentsPanelOpen } from './app/agents-focus';
@@ -76,7 +78,7 @@ import type {
   StatusGlyphProps,
 } from "./types";
 import type { AppAdapterExt, ResolvedMarksExt, ThreadCardComponentProps, ThreadTabDef, ThreadTabParams } from "./app/adapter";
-import { createMarksStore, MarksReadError } from "./app/marks-store";
+import { createMarksStore } from "./app/marks-store";
 import type { MarksBackend } from "./app/marks-store";
 import { t } from "./app/strings";
 import { descendantsOf, normalizeIndicator, normalizeStatus } from "./app/tree";
@@ -106,6 +108,11 @@ const sharedReads = createSharedRead<unknown>();
 // without project/environment scope. WProjects consumers therefore share a
 // transport; capture it once for this dispatch rather than rereading it per chunk.
 let presentationRpc: Rpc;
+type GateFamily={root:string;members:string[]};
+type BoardGate=WProjectsRpc['taskGates']['output']['gates'][string] & {family?:GateFamily};
+class TaskGateUnavailable extends Error {
+  constructor(readonly family?:GateFamily){super('Presentation read unavailable');}
+}
 const presentationReads = createPresentationReads<unknown>(keys => {
   const rpc=presentationRpc;
   const out = new Map<string, Promise<unknown>>();
@@ -114,10 +121,19 @@ const presentationReads = createPresentationReads<unknown>(keys => {
   const ids=keys.filter(key=>key.startsWith('gate:')).map(key=>key.slice(5));
   for(let i=0;i<ids.length;i+=200) {
     const chunk=ids.slice(i,i+200);
-    const request=callRpc(rpc,'taskGates',{threadIds:chunk});
-    for(const id of chunk) out.set(`gate:${id}`,request.then(batch=>{
-      if(batch.errors.includes(id))throw new Error('Presentation read unavailable');
-      return batch.gates[id];
+    const request=callRpc(rpc,'taskGates',{threadIds:chunk}).then(batch=>{
+      const byId=new Map<string,GateFamily>();
+      for(const [root,members] of Object.entries(batch.families??{})){
+        const family={root,members};
+        for(const member of members)byId.set(member,family);
+      }
+      return {batch,byId};
+    });
+    for(const id of chunk) out.set(`gate:${id}`,request.then(({batch,byId})=>{
+      const family=byId.get(id);
+      if(batch.errors.includes(id))throw new TaskGateUnavailable(family);
+      const gate=batch.gates[id];
+      return gate && {...gate,family};
     }));
   }
   return out;
@@ -264,8 +280,10 @@ export function toProjectThread(t: PluginSidebarThread): ProjectThread {
     title: t.displayTitle,
     parentId: t.parentThreadId,
     status: normalizeStatus(t.status === "error" && t.runtimeStatus === "idle" ? "idle" : t.status),
+    hasCurrentFailure: t.status === "error",
     hasPendingInteraction: t.hasPendingInteraction,
     isUnread: t.isUnread,
+    lastReadAt: t.lastReadAt,
     backgroundCommands: t.activity.backgroundCommands,
     backgroundAgents: t.activity.backgroundAgents,
     backgroundActivityAt: backgroundActivity.observe(t.id,t.activity.backgroundCommands,t.activity.backgroundAgents ?? 0,t.updatedAt),
@@ -275,6 +293,7 @@ export function toProjectThread(t: PluginSidebarThread): ProjectThread {
     providerId: t.providerId,
     updatedAt: t.updatedAt,
     latestAttentionAt: t.latestAttentionAt,
+    statusChangedAt: t.experimental_statusChangedAt,
     createdAt: t.createdAt,
   };
 }
@@ -416,15 +435,26 @@ function marksBackend(rpc: Rpc): MarksBackend {
       // Marks also serve strict consumers: always start after this refresh was requested.
       presentationRpc=rpc;
       presentationReads.invalidate(ids.map(id=>`gate:${id}`));
-      const gates:WProjectsRpc['taskGates']['output']['gates']={};const errors:string[]=[];
-      await Promise.all(ids.map(async id=>{try {const gate=await presentationReads.read(`gate:${id}`) as WProjectsRpc['taskGates']['output']['gates'][string];if(gate)gates[id]=gate;} catch {errors.push(id);}}));
-      const result={gates,errors};
+      const gates:Record<string,BoardGate>={};
+      const families:Record<string,string[]>={};
+      const errors:string[]=[],rowErrors:string[]=[];
+      await Promise.all(ids.map(async id=>{
+        try {
+          const gate=await presentationReads.read(`gate:${id}`) as BoardGate|undefined;
+          if(gate?.family)families[gate.family.root]=gate.family.members;
+          if(gate)gates[id]=gate;else errors.push(id);
+        } catch(error) {
+          if(error instanceof TaskGateUnavailable){
+            rowErrors.push(id);
+            if(error.family)families[error.family.root]=error.family.members;
+          }else errors.push(id);
+        }
+      }));
       const values:Record<string,boolean>={};
-      for(const [id,gate] of Object.entries(result.gates)){values[id]=gate.resolved;gateProjects.set(id,gate.projectId);if(gate.notice)gateNotices[id]=gate.notice;else delete gateNotices[id];}
-      if(result.errors.length)throw new MarksReadError(values,result.errors);
-      return values;
+      for(const [id,gate] of Object.entries(gates)){values[id]=gate.resolved;gateProjects.set(id,gate.projectId);if(gate.notice)gateNotices[id]=gate.notice;else delete gateNotices[id];}
+      return {marks:values,families,readErrors:errors,rowErrors};
     },
-    async set(threadId, resolved) { const gate = await callRpc(rpc, 'setResolved', { threadId, resolved }); return gate.resolved; },
+    async set(threadId, resolved, projectId) { const gate = await callRpc(rpc, 'setResolved', { threadId, resolved, ...(projectId ? {projectId} : {}) }); return gate.resolved; },
   };
 }
 
@@ -457,21 +487,29 @@ function useResolved(threadIds: readonly string[], strict = false, background = 
   useEffect(() => {
     if (strict || !projectId) return;
     statusPresentation.update(projectId, Object.fromEntries(threadIds.filter(id =>
-      gateProjects.get(id) === projectId && id in snapshot.marks && !snapshot.errors?.includes(id) && !snapshot.pending?.includes(id)
+      gateProjects.get(id) === projectId && id in snapshot.marks && !snapshot.errors?.includes(id) && !snapshot.rowErrors?.includes(id) && !snapshot.pending?.includes(id)
     ).map(id => [id, snapshot.marks[id]!])));
   }, [snapshot, key, projectId, strict]);
   const displayMarks = strict ? snapshot.marks : {...cached, ...snapshot.marks};
+  const readFailed=threadIds.some(id=>snapshot.errors?.includes(id));
+  const rowRefused=threadIds.some(id=>snapshot.rowErrors?.includes(id));
+  const loading=(strict && validatedKey!==key)||threadIds.some(id=>snapshot.pending?.includes(id)||(!(id in displayMarks)&&!snapshot.rowErrors?.includes(id)));
+  const boardStatus=!threadIds.length?'ready':readFailed?'error':loading?'loading':'ready';
   return useMemo(
     () => ({
-      status: !threadIds.length ? "ready" : threadIds.some(id=>snapshot.errors?.includes(id)) ? "error" : (strict && validatedKey!==key) || threadIds.some(id=>snapshot.pending?.includes(id)) || !threadIds.every(id=>id in displayMarks) ? "loading" : "ready",
-      unavailable: snapshot.errors??[],
-      verified: Object.fromEntries((strict ? threadIds : [...new Set([...threadIds,...Object.keys(displayMarks)])]).map(id=>[id,strict ? validatedKey===key && id in snapshot.marks && !snapshot.errors?.includes(id) && !snapshot.pending?.includes(id) : id in displayMarks])),
+      status: rowRefused?'error':boardStatus,
+      boardStatus,
+      unavailable: [...snapshot.errors??[],...snapshot.rowErrors??[]],
+      rowErrors: snapshot.rowErrors,
+      families: snapshot.families,
+      pending: snapshot.pending,
+      verified: Object.fromEntries((strict ? threadIds : [...new Set([...threadIds,...Object.keys(displayMarks)])]).map(id=>[id,strict ? validatedKey===key && id in snapshot.marks && !snapshot.errors?.includes(id) && !snapshot.rowErrors?.includes(id) && !snapshot.pending?.includes(id) : id in displayMarks])),
       marks: displayMarks,
       notices: { ...gateNotices },
-      setResolved: (threadId, resolved) => reads.allow() ? marksStore.setResolved(threadId, resolved) : Promise.reject(new Error("Tasks unavailable")),
+      setResolved: (threadId, resolved, expectedProject) => reads.allow() ? marksStore.setResolved(threadId, resolved, expectedProject) : Promise.reject(new Error("Tasks unavailable")),
       refresh: () => reads.allow() ? marksStore.refresh() : Promise.resolve(),
     }),
-    [snapshot,key,validatedKey,strict,cached,projectId,reads.allow],
+    [snapshot,key,validatedKey,strict,cached,projectId,reads.allow,boardStatus,rowRefused],
   );
 }
 
@@ -660,15 +698,15 @@ function useOverviewIdentity(threadId:string,nativeProjectId?:string) {
     return presentationReads.subscribe(load);
   },[projectId]);
   useProjectRead(projectId,rpcRef);
-  return {projectId,known,row,context};
+  return {projectId,known,row,context,rpcRef};
 }
 export function useOverviewCoordinator(threadId:string,nativeProjectId?:string):string|null {
-  const {projectId,known:project}=useOverviewIdentity(threadId,nativeProjectId);
-  return project?.id===projectId && project.enabled && !project.transition && project.coordinatorStatus==='ready' ? project.coordinatorId : null;
+  const {scope,ready,retryIdentity}=useTasksScope(threadId,nativeProjectId);
+  return ready||retryIdentity?scope?.coordinatorId??null:null;
 }
 /** Same snapshot and classification for the native outer key and Board admission. */
 function useTasksScope(threadId:string,nativeProjectId?:string){
-  const {projectId,known,row,context}=useOverviewIdentity(threadId,nativeProjectId);
+  const {projectId,known,row,context,rpcRef}=useOverviewIdentity(threadId,nativeProjectId);
   const previous=useRef<{projectId:string;coordinatorId:string}|null>(null);
   const confirmed=known?.id===projectId?known:undefined;
   if(previous.current&&projectId&&previous.current.projectId!==projectId)previous.current=null;
@@ -677,26 +715,34 @@ function useTasksScope(threadId:string,nativeProjectId?:string){
   const disagreement=nativeProjectId ? !!row&&row.projectId!==nativeProjectId : !row&&context.threadId!==threadId;
   const ready=!!confirmed?.enabled&&!confirmed.transition&&confirmed.coordinatorStatus==='ready'&&!!confirmed.coordinatorId&&!disagreement;
   if(ready)previous.current={projectId,coordinatorId:confirmed!.coordinatorId!};
-  return {scope:previous.current,ready};
+  const retry=useCallback(()=>readProject(projectId,rpcRef.current,true),[projectId,rpcRef]);
+  const retryIdentity=previous.current && !disagreement && confirmed?.enabled && !confirmed.transition && confirmed.coordinatorStatus==='unavailable' ? retry : undefined;
+  return {scope:previous.current,ready,retryIdentity};
 }
 
-type HeaderEntry =
-  | { kind: 'coordinator'; count: number }
-  | { kind: 'child' | 'chat'; coordinatorId: string; count: number; resolved: boolean | null; blocked: 'running' | 'pending' | null; saving: boolean; failed: boolean; failure?: string; run: () => void };
+type ResolveEntry = {
+  projectId: string;
+  resolved: boolean | null;
+  blocked: 'running' | 'pending' | null;
+  saving: boolean;
+  failed: boolean;
+  failure?: string;
+  run: () => void;
+};
 
 // These factories must stay outside the hook/effect lexical scope: a registered
 // callback otherwise retains previous result entries and their sidebar snapshots.
-type HeaderResult = {key:string; entries:Record<string,HeaderEntry>};
+type ResolveResult = {key:string; entries:Record<string,ResolveEntry>};
 type ResolveRunContext = {
   writes: {current:Set<string>};
   rpcRef: {current:ReturnType<typeof useRpc>};
   setPending: React.Dispatch<React.SetStateAction<Record<string,boolean>>>;
   setFailed: React.Dispatch<React.SetStateAction<Record<string,string|boolean>>>;
-  setResult: React.Dispatch<React.SetStateAction<HeaderResult>>;
+  setResult: React.Dispatch<React.SetStateAction<ResolveResult>>;
   actionRuns: {current:Record<string,()=>void>};
   retry:()=>void;
 };
-function createResolveRun(id:string,key:string,resolved:boolean|null,blocked:'running'|'pending'|null,context:ResolveRunContext):()=>void {
+function createResolveRun(id:string,projectId:string,key:string,resolved:boolean|null,blocked:'running'|'pending'|null,context:ResolveRunContext):()=>void {
   const {writes,rpcRef,setPending,setFailed,setResult,actionRuns,retry}=context;
   return ()=>{
     if (writes.current.has(id) || blocked && !resolved) return;
@@ -704,14 +750,15 @@ function createResolveRun(id:string,key:string,resolved:boolean|null,blocked:'ru
     writes.current.add(id);
     setPending(old=>({...old,[id]:true}));
     marksStore.attach(marksBackend(rpcRef.current));
-    void marksStore.setResolved(id,!resolved).then(()=>{
+    void marksStore.setResolved(id,!resolved,projectId).then(()=>{
       const next=marksStore.getSnapshot().marks[id] ?? null;
       // The entry now shows `next` while the gate re-read that rebuilds the runs is in flight; a host callback in
       // that window must toggle from the written mark, not re-send this run's captured target. Replace even a run
       // rebuilt meanwhile: that rebuild read the gate before this write confirmed, and reads started by the
       // retry below supersede this replacement.
-      if (id in actionRuns.current) actionRuns.current = {...actionRuns.current,[id]:createResolveRun(id,key,next,blocked,context)};
-      setResult(old=>{const entry=old.entries[id]; return old.key === key && (entry?.kind === 'child' || entry?.kind === 'chat') ? {...old,entries:{...old.entries,[id]:{...entry,resolved:next}}} : old;});setFailed(old=>({...old,[id]:false}));retry();
+      const target=JSON.stringify([projectId,id]);
+      if (target in actionRuns.current) actionRuns.current = {...actionRuns.current,[target]:createResolveRun(id,projectId,key,next,blocked,context)};
+      setResult(old=>{const entry=old.entries[id]; return old.key === key && entry ? {...old,entries:{...old.entries,[id]:{...entry,resolved:next}}} : old;});setFailed(old=>({...old,[id]:false}));retry();
     },(error)=>{setFailed(old=>({...old,[id]:error instanceof Error && error.message ? error.message : true}));}).finally(()=>{writes.current.delete(id);setPending(old=>({...old,[id]:false}));});
   };
 }
@@ -719,14 +766,15 @@ function createResolveProxy(id:string,actionRuns:{current:Record<string,()=>void
   return ()=>actionRuns.current[id]?.();
 }
 
-function useHeaderData({threadIds}:{threadIds:readonly string[]}): Record<string, HeaderEntry> {
+function useResolveMenuData({threadIds}:{threadIds:readonly string[]}): Record<string, ResolveEntry> {
   const rpc = useRpc();
   const rpcRef = useRef(rpc); rpcRef.current = rpc;
-  const {threads} = experimental_useSidebarThreads();
+  const native = experimental_useSidebarThreads();
+  const threads = nativeMembership(useSdk())?.actionRows(native.threads)??native.threads;
   const key = threadIds.join('\n');
   const snapshot = JSON.stringify(threads.map(({id,parentThreadId,hasPendingInteraction,status,projectId}) => [id,parentThreadId,hasPendingInteraction,status,projectId]));
   const [revision, setRevision] = useState(0);
-  const [result, setResult] = useState<HeaderResult>({key:'',entries:{}});
+  const [result, setResult] = useState<ResolveResult>({key:'',entries:{}});
   const [pending, setPending] = useState<Record<string, boolean>>({});
   const [failed, setFailed] = useState<Record<string, string | boolean>>({});
   const generation = useRef(0);
@@ -757,15 +805,12 @@ function useHeaderData({threadIds}:{threadIds:readonly string[]}): Record<string
         catch {errors.add(id);}
       }));
       if (mine !== generation.current) return;
-      const entries:Record<string, HeaderEntry> = {};
+      const entries:Record<string, ResolveEntry> = {};
       const projectThreads = rows.map(toProjectThread);
       for (const id of ids) {
         const row = rows.find(item=>item.id===id);
         if (!row) continue;
-        if (row.projectId && coordinators[row.projectId] === id) {
-          entries[id] = {kind:'coordinator',count:descendantsOf(id,projectThreads).filter(thread=>thread.hasPendingInteraction).length};
-          continue;
-        }
+        if (row.projectId && coordinators[row.projectId] === id) continue;
         const root = rows.find(item=>row.projectId && item.id===coordinators[row.projectId] && item.projectId===row.projectId && descendantsOf(item.id,projectThreads).some(child=>child.id===id));
         const gate = gates[id];
         // A plain root Chat answers with an empty coordinator id (ResolutionService.readRoot).
@@ -776,19 +821,21 @@ function useHeaderData({threadIds}:{threadIds:readonly string[]}): Record<string
         const subtree = [row, ...descendantsOf(id,projectThreads).map(child=>rows.find(item=>item.id===child.id)).filter((item): item is NonNullable<typeof item> => !!item && !item.archivedAt)];
         const blocked: 'running' | 'pending' | null = gate?.pending || subtree.some(item=>item.hasPendingInteraction) ? 'pending' : subtree.some(item=>['active','starting','stopping','pending'].includes(item.status)) ? 'running' : null;
         const resolved = gate && !gate.error && !errors.has(id) ? gate.resolved : null;
-        entries[id] = {kind:chatGate?'chat':'child',coordinatorId:root?.id??'',count:root && row.projectId ? descendantsOf(root.id,projectThreads).filter(thread=>thread.hasPendingInteraction).length : 0,resolved,blocked,saving:false,failed:false,run:createResolveRun(id,key,resolved,blocked,{writes,rpcRef,setPending,setFailed,setResult,actionRuns,retry})};
+        if (!row.projectId) continue;
+        entries[id] = {projectId:row.projectId,resolved,blocked,saving:false,failed:false,run:createResolveRun(id,row.projectId,key,resolved,blocked,{writes,rpcRef,setPending,setFailed,setResult,actionRuns,retry})};
       }
       const nextRuns:Record<string,()=>void>={};
-      for(const [id,entry] of Object.entries(entries)) if(entry.kind!=='coordinator') {
-        nextRuns[id]=entry.run;
-        entry.run=createResolveProxy(id,actionRuns);
+      for(const [id,entry] of Object.entries(entries)) {
+        const target=JSON.stringify([entry.projectId,id]);
+        nextRuns[target]=entry.run;
+        entry.run=createResolveProxy(target,actionRuns);
       }
       actionRuns.current=nextRuns;
       setResult(old=>old.key===key && JSON.stringify(old.entries)===JSON.stringify(entries) ? old : {key,entries});
     })().catch(()=>{if(mine===generation.current)setResult({key,entries:{}});});});
     return ()=>{stop();generation.current++;};
   }, [key,snapshot,revision,retry]);
-  const entries = useMemo(() => result.key !== key ? {} : Object.fromEntries(Object.entries(result.entries).map(([id,entry]) => [id, entry.kind !== 'coordinator' ? {...entry, saving:!!pending[id], failed:!!failed[id],...(typeof failed[id]==='string'?{failure:failed[id] as string}:{})} : entry])), [result,key,pending,failed]);
+  const entries = useMemo(() => result.key !== key ? {} : Object.fromEntries(Object.entries(result.entries).map(([id,entry]) => [id, {...entry, saving:!!pending[id], failed:!!failed[id],...(typeof failed[id]==='string'?{failure:failed[id] as string}:{})}])), [result,key,pending,failed]);
   const owner = useRef(Symbol('resolve-entries')).current;
   useEffect(() => { resolveEntries.set(owner, entries); return () => { resolveEntries.delete(owner); }; }, [owner, entries]);
   return entries;
@@ -799,12 +846,12 @@ function legacyHeaderSlot(slots:PluginAppBuilder['slots']):LegacyThreadHeaderSlo
   const slot=(slots as unknown as Record<string,unknown>)['experimental_threadHeaderAction'];
   return typeof slot==='function' ? def=>{slot.call(slots,def);} : undefined;
 }
-/** Latest entries of each action registration's data hook (header and menu cover different threads), read by the host command, whose `run` has no hooks. */
-const resolveEntries = new Map<symbol, Record<string, HeaderEntry>>();
+/** Latest entries from mounted Resolve menu hooks, read by the host command whose `run` has no hooks. */
+const resolveEntries = new Map<symbol, Record<string, ResolveEntry>>();
 function commandEntry(threadId: string | null): ResolveEntry | null {
-  let entry: HeaderEntry | undefined;
+  let entry: ResolveEntry | undefined;
   if (threadId) for (const entries of resolveEntries.values()) entry = entries[threadId] ?? entry;
-  return entry && entry.kind !== 'coordinator' && !entry.saving && entry.resolved !== null && !(entry.blocked && !entry.resolved) ? entry : null;
+  return entry && !entry.saving && entry.resolved !== null && !(entry.blocked && !entry.resolved) ? entry : null;
 }
 export const RESOLVE_COMMAND_ID = 'resolve-thread';
 export function registerResolveCommand(app: PluginAppBuilder) {
@@ -879,15 +926,14 @@ export function registerThreadsIcon(app: PluginAppBuilder) {
   app.experimental_icons.register({ name: THREADS_ICON, component: ({ className }) => createElement(List, { className }) });
 }
 
-type ResolveEntry = Extract<HeaderEntry, { kind: 'child' | 'chat' }>;
-const RESOLVE_MENU_ID = (headerId: string) => `${headerId}-chat`;
+const RESOLVE_MENU_ID = (id: string) => `${id}-chat`;
 const RESOLVE_MENU_KEY = `wprojects/${RESOLVE_MENU_ID('needs-you')}`;
 const BLOCKED_REASON = { running: 'resolve.blockedRunning', pending: 'resolve.blockedPending' } as const;
 /** The one definition of Resolve / Reopen. Blocked Resolve stays visible, disabled with its reason; Reopen is never blocked by activity. */
-function resolveAction(entry: ResolveEntry, verb: string) {
+function resolveAction(entry: ResolveEntry) {
   const unverified = entry.failed || entry.resolved === null;
   const blocked = !entry.resolved && entry.blocked ? entry.blocked : null;
-  return {label: unverified ? t('resolve.retry') : entry.resolved ? t('resolve.reopen') : verb, icon: 'Check' as const,
+  return {label: unverified ? t('resolve.retry') : entry.resolved ? t('resolve.reopen') : t('resolve.verb'), icon: 'Check' as const,
     disabled: entry.saving || !!blocked, ...(blocked ? {detail: t(BLOCKED_REASON[blocked])} : entry.failure ? {detail: entry.failure} : {}), run: entry.run};
 }
 
@@ -924,7 +970,7 @@ export const appAdapter: AppAdapterExt = {
     const Board = ({threadId}:{threadId:string}) => {
       // Stock has no tab continuity key (L9): the tab follows the thread it opens in.
       const visible=experimental_useTabVisible();
-      const {scope,ready}=useTasksScope(threadId);
+      const {scope,ready,retryIdentity}=useTasksScope(threadId);
       const sdk=useSdk(),sdkRef=useRef(sdk);sdkRef.current=sdk;
       const admission=useRef(false);admission.current=visible&&ready;
       const read=useCallback(async(offset:number,limit:number,signal:AbortSignal)=>{
@@ -940,7 +986,7 @@ export const appAdapter: AppAdapterExt = {
         }
         return result.rows;
       },[scope?.coordinatorId]);
-      return scope ? createElement(TasksReadProvider,{key:JSON.stringify([scope.projectId,scope.coordinatorId]),active:visible&&ready,threadId,projectId:scope.projectId,archiveRead:read,children:createElement(Fragment,null,createElement(ArchiveEvents),createElement(Component,{threadId:scope.coordinatorId}))}) : null;
+      return scope ? createElement(TasksReadProvider,{key:JSON.stringify([scope.projectId,scope.coordinatorId]),active:visible&&ready,threadId,projectId:scope.projectId,retryIdentity,archiveRead:read,children:createElement(Fragment,null,createElement(ArchiveEvents),createElement(Component,{threadId:scope.coordinatorId}))}) : null;
     };
     const registration={
       context: { kind: "thread" as const },
@@ -978,18 +1024,10 @@ export const appAdapter: AppAdapterExt = {
     // only Tasks entry point. A host without it shows no Tasks button; Resolve below never depends on it.
     legacyHeaderSlot(app.slots)?.({id:'threads',title:'Tasks',component:ThreadsHeaderButton});
     app.slots.experimental_threadAction({
-      id: def.id, title: def.title, icon: THREADS_ICON, group: 'wprojects', placement: 'header', useData: useHeaderData,
+      id: RESOLVE_MENU_ID(def.id), title: 'Resolve chat', icon: 'Check', group: experimental_THREAD_ACTION_GROUPS.state, order: 100, placement: 'menu', useData: useResolveMenuData,
       item: ({thread, data}) => {
         const entry = data?.[thread.id];
-        return !entry || entry.kind === 'coordinator' ? null : resolveAction(entry, t('resolve.headerVerb'));
-      },
-    });
-    // Plain root Chats and managed children: the same state as a row/header menu item (native thread menu, no custom popover).
-    app.slots.experimental_threadAction({
-      id: RESOLVE_MENU_ID(def.id), title: 'Resolve chat', icon: 'Check', group: experimental_THREAD_ACTION_GROUPS.state, order: 100, placement: 'menu', useData: useHeaderData,
-      item: ({thread, data}) => {
-        const entry = data?.[thread.id];
-        return !entry || entry.kind === 'coordinator' || thread.archivedAt != null ? null : resolveAction(entry, t('resolve.verb'));
+        return !entry || (thread.projectId && thread.projectId!==entry.projectId) || thread.archivedAt != null ? null : resolveAction(entry);
       },
     });
     app.slots.experimental_threadAction({id:'appearance',title:'Appearance',icon:'Palette',group:experimental_THREAD_ACTION_GROUPS.state,placement:'menu',useData:()=>Object.fromEntries(experimental_useSidebarThreads().threads.map(t=>[t.id,t.title])),
@@ -999,6 +1037,16 @@ export const appAdapter: AppAdapterExt = {
   useGitFacts,
   useOpenThread,
   useCardTarget,
+  useBoardMembers(projectId){
+    const list=useListThreads(false,projectId??'');
+    const threads=list.rows.filter(row=>projectId && row.projectId===projectId && !row.archived).map(row=>row.thread);
+    const status=list.authoritative||list.status!=='ready'?list.status:'error';
+    return {threads,status,updating:list.updating,refresh:list.refresh};
+  },
+  useJudgedEndings(threads){
+    const reads=useTasksReadPolicy();
+    return useCurrentEndings(threads,reads.active);
+  },
   useBoardArchive,
   useProjectThreads,
   useThreadPlans,
@@ -1037,13 +1085,15 @@ export function useShellData<M extends keyof WProjectsRpc>(method: M, input: WPr
   const threadId=(input as {threadId?:string}).threadId??'';
   const projectId=useStateProject(threadId,(input as {projectId?:string}).projectId);
   const owned=useOwnedState(isState?(projectId??threadId):'',(fresh,caller,recovery,known)=>callRpc(rpcRef.current,method,{...(input as object),fresh,caller,...(recovery?{recovery}:{}),...(known?{known}:{})} as WProjectsRpc[M]['input']) as Promise<ProjectStateAnswer|null>,projectId,false,options.events!==false);
-  const recurring=!isState&&!(method==='roster'&&(input as {counts?:boolean}).counts!==false);
+  const emptyEndings=method==='judgedEndings'&&(input as {threadIds?:string[]}).threadIds?.length===0;
+  const recurring=!emptyEndings&&!isState&&!(method==='roster'&&(input as {counts?:boolean}).counts!==false);
   const call = useShellRpc(); const key = JSON.stringify([method,input]); const generation = useRef(0); const explicit = useRef(0);
   const mounted=useMounted();const currentKey=useRef(key);currentKey.current=key;
-  const [state,setState] = useState<{key:string;data?:WProjectsRpc[M]['output'];error?:string}>(()=>({key,data:method==='roster'&&(input as {counts?:boolean}).counts===false?sidebarRoster as WProjectsRpc[M]['output']|undefined:undefined}));
-  const load = useCallback(async (poll: boolean,caller:StateReadCaller=poll?'poll':'explicit',recovery?:StateRecoveryCause) => { if(isState||pageHidden()||!mounted.current||currentKey.current!==key||(poll&&explicit.current>0))return;const mine = poll ? generation.current : ++generation.current;if(!poll)explicit.current++;
+  const [state,setState] = useState<{key:string;data?:WProjectsRpc[M]['output'];error?:string;reading?:boolean}>(()=>({key,data:method==='roster'&&(input as {counts?:boolean}).counts===false?sidebarRoster as WProjectsRpc[M]['output']|undefined:undefined}));
+  const load = useCallback(async (poll: boolean,caller:StateReadCaller=poll?'poll':'explicit',recovery?:StateRecoveryCause) => { if(isState||emptyEndings||pageHidden()||!mounted.current||currentKey.current!==key||(poll&&explicit.current>0))return;const mine = poll ? generation.current : ++generation.current;if(!poll)explicit.current++;
+    if(method==='judgedEndings')setState(old=>old.key===key?{...old,reading:true}:{key,reading:true});
     try { presentationRpc=rpcRef.current;
-      const data = await (method==='project' ? presentationReads.read(`project:${(input as {projectId:string}).projectId}`) : sharedReads(key, () => call(method,method==='roster'&&recovery?{...(input as object),recovery} as WProjectsRpc[M]['input']:input), poll ? SHELL_POLL_MS - POLL_REUSE_MS : 0)) as WProjectsRpc[M]['output']; if(mounted.current&&currentKey.current===key&&mine===generation.current){if(method==='roster'&&(input as {counts?:boolean}).counts===false)sidebarRoster=data as WProjectsRpc['roster']['output'];setState(old=>old.key===key && !old.error && JSON.stringify(old.data)===JSON.stringify(data) ? old : {key,data});} }
+      const data = await (method==='project' ? presentationReads.read(`project:${(input as {projectId:string}).projectId}`) : sharedReads(key, () => call(method,method==='roster'&&recovery?{...(input as object),recovery} as WProjectsRpc[M]['input']:input), poll ? SHELL_POLL_MS - POLL_REUSE_MS : 0)) as WProjectsRpc[M]['output']; if(mounted.current&&currentKey.current===key&&mine===generation.current){if(method==='roster'&&(input as {counts?:boolean}).counts===false)sidebarRoster=data as WProjectsRpc['roster']['output'];setState(old=>old.key===key && !old.error && !old.reading && JSON.stringify(old.data)===JSON.stringify(data) ? old : {key,data});} }
     catch(e) { if(mounted.current&&currentKey.current===key&&mine===generation.current)setState(old=>({key,data:old.key===key?old.data:undefined,error:e instanceof Error?e.message:'Could not refresh. Try again.'})); }
     finally { if(!poll)explicit.current--; }
   },[call,key]);
@@ -1062,7 +1112,37 @@ export function useShellData<M extends keyof WProjectsRpc>(method: M, input: WPr
   useEffect(()=>!isState?onVisible(()=>notify('visibility')):undefined,[notify,isState]);
   // Keep the public refresh callback argument-free (it is also used as Promise.then).
   const explicitRefresh=useCallback(()=>refresh('explicit','retry'),[refresh]);
-  return isState?{data:owned.state as ShellData<M>|undefined,error:owned.status==='error'?owned.readError:undefined,refresh:owned.refresh}:{data:state.key===key?state.data as ShellData<M>|undefined:undefined,error:state.key===key?state.error:undefined,refresh:explicitRefresh};
+  return isState?{data:owned.state as ShellData<M>|undefined,error:owned.status==='error'?owned.readError:undefined,refresh:owned.refresh}:{reading:state.key!==key||state.reading===true,data:state.key===key?state.data as ShellData<M>|undefined:undefined,error:state.key===key?state.error:undefined,refresh:explicitRefresh};
+}
+/** An omitted id in a complete response clears its old reason. A failed read cannot do that. */
+export function useCurrentEndings(threads:readonly ProjectThread[],active=true) {
+  const ids=eligibleJudgedThreadIds(threads);
+  const byId=new Map(threads.map(thread=>[thread.id,thread]));
+  const expectedClocks:NonNullable<WProjectsRpc['judgedEndings']['input']['expectedClocks']>={};
+  for(const id of ids){
+    const row=byId.get(id)!;
+    if(row.latestAttentionAt!==undefined)expectedClocks[id]={attentionAt:row.latestAttentionAt,statusChangedAt:row.statusChangedAt};
+  }
+  const read=useShellData('judgedEndings',active ? {threadIds:ids,expectedClocks} : {threadIds:[]});
+  const connection=useRealtimeConnectionState();
+  const last=useRef<Record<string,JudgedEnding>>({});
+  const unavailable=new Set(read.data?.unavailable);
+  const data:Record<string,JudgedEnding>={};
+  let waitingForClock=false;
+  for(const id of ids){
+    const fact=read.data?.facts[id];
+    const clock=byId.get(id)?.latestAttentionAt;
+    const differentClock=fact!==undefined&&clock!==undefined&&fact.attentionAt!==clock;
+    waitingForClock ||= differentClock;
+    if(!active || !read.data || read.error || read.reading || unavailable.has(id) || connection!=='connected' || differentClock){
+      const held=last.current[id]??fact;
+      if(held)data[id]={...held,lastKnown:true};
+    }else if(fact)data[id]=fact;
+  }
+  if(active)last.current=data;
+  const status=ids.length===0?'ready':read.error||unavailable.size||connection!=='connected'?'error':
+    !active||!read.data||read.reading||waitingForClock?'loading':'ready';
+  return {data,status,refresh:read.refresh} as const;
 }
 /** Sidebar aggregates reuse the Overview owner and project-scoped events. */
 export function useProjectSignalState(coordinatorId:string, projectId:string) {
@@ -1232,10 +1312,57 @@ export function useRootChats(projectId:string) {
   const result=experimental_useSidebarThreads();
   return { status:result.status, threads:result.threads.filter(t=>t.projectId===projectId&&!t.parentThreadId&&!t.isHidden).map(toProjectThread) };
 }
-export function useListThreads(includeArchived=false) {
+function createNativeMembership(sdk:ReturnType<typeof useSdk>) {
+  const owner=createMembershipRead<PluginSidebarThread>(async threadIds=>(await sdk.threads.list({
+    threadIds,limit:threadIds.length,includeHidden:true,
+  })).map(row=>({id:row.id,projectId:row.projectId,parentThreadId:row.parentThreadId,archivedAt:row.archivedAt,isHidden:row.visibility==='hidden'})));
+  let attached=0,started=false,stop:(()=>void)[]=[];
+  return {...owner,subscribe(notify:()=>void,projectId?:string){
+    const off=owner.subscribe(notify,projectId);
+    if(++attached===1){
+      stop=[
+        sdk.subscribe({event:'project:changed',callback:event=>{
+          if(event.changes.includes('threads-changed')||event.changes.includes('project-deleted'))owner.projectChanged(event.id);
+        }}),
+        sdk.subscribe({event:'thread:changed',callback:event=>{
+          if(event.id)owner.threadChanged(event.id,event.metadata?.projectId,event.changes.some(kind=>
+            kind==='thread-deleted'||kind==='archived-changed'||kind==='parent-changed'));
+        }}),
+        sdk.subscribe({event:'realtime:connection',callback:event=>{if(event.reconnected)owner.projectChanged();}}),
+      ];
+      // While no surface was subscribed, cached inventory could have missed a move.
+      if(started)owner.projectChanged();
+      started=true;
+    }
+    return ()=>{off();if(--attached===0){for(const dispose of stop)dispose();stop=[];}};
+  }};
+}
+const nativeMemberships=new WeakMap<ReturnType<typeof useSdk>,ReturnType<typeof createNativeMembership>>();
+const noMembershipChange=()=>0;
+function nativeMembership(sdk:ReturnType<typeof useSdk>) {
+  if(!sdk?.threads?.list||!sdk.subscribe)return undefined;
+  let owner=nativeMemberships.get(sdk);
+  if(!owner){owner=createNativeMembership(sdk);nativeMemberships.set(sdk,owner);}
+  return owner;
+}
+export function useListThreads(includeArchived=false,projectId?:string) {
   const result=experimental_useSidebarThreads(includeArchived?{experimental_lifecycles:['active','archived']}:undefined);
+  const owner=nativeMembership(useSdk());
+  const subscribe=useCallback((notify:()=>void)=>owner?.subscribe(notify,projectId)??(()=>{}),[owner,projectId]);
+  useSyncExternalStore(subscribe,owner?.snapshot??noMembershipChange);
+  useLayoutEffect(()=>{if(result.status==='ready')owner?.sync(result.threads);},[owner,result.status,result.threads]);
+  const confirmed=useRef<typeof result.threads|undefined>(undefined);
+  if(result.status==='ready')confirmed.current=result.threads;
+  const nativeRows=confirmed.current??[];
+  const rows=owner ? owner.rows(includeArchived?nativeRows.filter(row=>row.isArchived):[],includeArchived) : nativeRows;
+  const proof=owner?.status(projectId);
+  const status=result.status==='ready' && proof ? proof : result.status;
+  const updating=status==='loading' && confirmed.current!==undefined;
   const cause=(result as typeof result & {error?:unknown}).error;
-  return {personalProjectIds:result.projects.filter(project=>project.isPersonal).map(project=>project.id),status:result.status,error:cause instanceof Error?cause.message:cause==null?undefined:String(cause),rows:result.threads.map(item=>({projectId:item.projectId,hidden:item.isHidden,archived:item.isArchived,unread:item.isUnread,pinned:!!item.pinnedAt,thread:toProjectThread(item)})),archived:result.experimental_archived};
+  const refresh=useCallback(()=>{owner?.retry(projectId);},[owner,projectId]);
+  return {personalProjectIds:result.projects.filter(project=>project.isPersonal).map(project=>project.id),status,updating,authoritative:!!owner,canUnarchive:(id:string,projectId:string)=>status==='ready' && !!owner?.canUnarchive(id,projectId),refresh:proof==='error'?refresh:undefined,
+    error:proof==='error'?'Could not verify where the chats belong.':cause instanceof Error?cause.message:cause==null?undefined:String(cause),
+    rows:rows.map(item=>({projectId:item.projectId,hidden:item.isHidden,archived:item.isArchived,unread:item.isUnread,pinned:!!item.pinnedAt,thread:toProjectThread(item)})),archived:result.experimental_archived};
 }
 export function useListRowAffordances(threadId:string) {
   const draft=useSidebarThreadDraft(threadId);
@@ -1326,9 +1453,11 @@ function actionTarget(row:PluginSidebarThread) {
   return {id:row.id,projectId:row.projectId,parentThreadId:row.parentThreadId,parentNotifications:row.parentNotifications,archivedAt:row.archivedAt,pinnedAt:row.pinnedAt,sectionId:row.sectionId,isUnread:row.isUnread,status:row.status,environment:row.environment?.id?{id:row.environment.id,path:null}:null};
 }
 /** bb's own thread menu for one row: a "..." button plus right-click and long-press, and a hover Resolve/Reopen button that runs the same menu action. No menu while the row is not in the sidebar data. */
-export function ThreadRowMenu({threadId,name,children,archived,resolveLabel,onOpen}:{threadId:string;name:string;children:ReactNode;archived?:boolean;resolveLabel?:string;onOpen?:()=>void}) {
-  const row=experimental_useSidebarThreads(archived?{experimental_lifecycles:['active','archived']}:undefined).threads.find(t=>t.id===threadId);
-  return row?createElement(RowMenu,{row,name,children,resolveLabel,onOpen}):createElement(Fragment,null,children);
+export function ThreadRowMenu({threadId,projectId,name,children,archived,resolveLabel,onOpen}:{threadId:string;projectId?:string;name:string;children:ReactNode;archived?:boolean;resolveLabel?:string;onOpen?:()=>void}) {
+  const native=experimental_useSidebarThreads(archived?{experimental_lifecycles:['active','archived']}:undefined).threads.find(t=>t.id===threadId);
+  const owner=nativeMembership(useSdk());
+  const row=owner?owner.actionRow(threadId,native):native;
+  return row&&(!projectId||row.projectId===projectId)?createElement(RowMenu,{row,name,children,resolveLabel,onOpen}):createElement(Fragment,null,children);
 }
 function RowMenu({row,name,children,resolveLabel,onOpen}:{row:PluginSidebarThread;name:string;children:ReactNode;resolveLabel?:string;onOpen?:()=>void}) {
   const thread=actionTarget(row);
@@ -1343,7 +1472,7 @@ function RowMenu({row,name,children,resolveLabel,onOpen}:{row:PluginSidebarThrea
     });
   };
   const inline=onOpen?[{key:'wprojects:open-task',group:experimental_THREAD_ACTION_GROUPS.open,action:{label:t('plans.openThread'),icon:'MessageSquare' as const,run:onOpen}}]:undefined;
-  const trigger=(props:ComponentPropsWithRef<'button'>)=>createElement('button',{...props,type:'button',className:[props.className,'wp-row-actions'].filter(Boolean).join(' '),'aria-label':t('navigation.actionsFor',{name})},createElement(Ellipsis,{size:16,strokeWidth:1.75,'aria-hidden':true}));
+  const trigger=(props:ComponentPropsWithRef<'button'>)=>createElement('button',{...props,type:'button',className:[props.className,'wp-row-actions'].filter(Boolean).join(' '),'aria-label':t('navigation.actionsFor',{name}),'data-pin-no-drag':''},createElement(Ellipsis,{size:16,strokeWidth:1.75,'aria-hidden':true}));
   return createElement(experimental_ThreadActionsContextMenu,{thread,inline,onOpenChange,onCloseAutoFocus,children:createElement('div',{className:'wp-row-menu-zone',ref:zone},children,createElement(RowResolve,{thread,resolveLabel}),createElement(experimental_ThreadActionsMenu,{thread,inline,onOpenChange,onCloseAutoFocus,align:'end',trigger}))});
 }
 /** One icon button for the row's own Resolve/Reopen menu action; absent while the action is not verified for this row. */
@@ -1354,7 +1483,7 @@ function RowResolve({thread,resolveLabel}:{thread:ReturnType<typeof actionTarget
   const label=resolveLabel&&entry.action.label===t('resolve.verb')?resolveLabel:entry.action.label;
   const reopen=label===t('resolve.reopen');
   const text=detail?`${label}: ${detail}`:label;
-  return createElement('button',{type:'button',className:'wp-row-resolve','aria-label':text,title:text,'aria-disabled':disabled||undefined,disabled,'data-testid':'row-resolve',
+  return createElement('button',{type:'button',className:'wp-row-resolve','aria-label':text,title:text,'aria-disabled':disabled||undefined,disabled,'data-testid':'row-resolve','data-pin-no-drag':'',
     onClick:(event:MouseEvent)=>{event.stopPropagation();void run();}},
     createElement(reopen?Undo2:Check,{size:16,strokeWidth:1.75,'aria-hidden':true}));
 }
@@ -1415,6 +1544,7 @@ function useThreadPlans(threadIds: readonly string[]): ThreadPlansResult {
   const read=useCallback(async()=>{
     if(!key)return;
     const mine=++generation.current,ids=key.split('\n');
+    setState(old=>old.key===key && old.status==='loading' ? old : {...old,key,status:'loading'});
     try{
       const parts=await Promise.all(Array.from({length:Math.ceil(ids.length/200)},(_,i)=>call('threadPlans',{threadIds:ids.slice(i*200,i*200+200)})));
       if(mounted.current&&mine===generation.current)setState({key,status:'ready',plans:Object.assign({},...parts.map(p=>p.plans)),errors:Object.assign({},...parts.map(p=>p.errors))});

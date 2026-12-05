@@ -1,0 +1,192 @@
+{
+  "source": "bb 453dcd1dd4 apps/server/test/providers/echo-provider-canary.test.ts (persisted event rows and readThreadHeadState at plan ingestion and after root completion). Unrelated item rows omitted.",
+  "active": {
+    "status": "active",
+    "pendingTodos": {
+      "sourceSeq": 20,
+      "updatedAt": 1796466707939,
+      "items": [
+        {
+          "id": "seq:20:0",
+          "text": "Hear the prompt",
+          "status": "completed"
+        },
+        {
+          "id": "seq:20:1",
+          "text": "Echo \"hello canary\"",
+          "status": "completed"
+        },
+        {
+          "id": "seq:20:2",
+          "text": "Write the receipt",
+          "status": "completed"
+        }
+      ]
+    }
+  },
+  "idle": {
+    "status": "idle",
+    "pendingTodos": null
+  },
+  "rows": [
+    {
+      "seq": 3,
+      "type": "turn/started",
+      "createdAt": 1796466707877,
+      "scope": {
+        "kind": "turn",
+        "turnId": "da865e1d24-t1"
+      },
+      "data": {
+        "providerThreadId": "echo_5557abd4fcb4_1"
+      }
+    },
+    {
+      "seq": 4,
+      "type": "turn/input/accepted",
+      "createdAt": 1796466707889,
+      "scope": {
+        "kind": "turn",
+        "turnId": "da865e1d24-t1"
+      },
+      "data": {
+        "providerThreadId": "echo_5557abd4fcb4_1",
+        "clientRequestId": "creq_2222222223"
+      }
+    },
+    {
+      "seq": 13,
+      "type": "turn/started",
+      "createdAt": 1796466707919,
+      "scope": {
+        "kind": "turn",
+        "turnId": "da865e1d24-t2"
+      },
+      "data": {
+        "providerThreadId": "echo_5557abd4fcb4_1",
+        "parentToolCallId": "da865e1d24-i4"
+      }
+    },
+    {
+      "seq": 16,
+      "type": "item/completed",
+      "createdAt": 1796466707928,
+      "scope": {
+        "kind": "turn",
+        "turnId": "da865e1d24-t2"
+      },
+      "data": {
+        "providerThreadId": "echo_5557abd4fcb4_1",
+        "item": {
+          "type": "agentMessage",
+          "id": "da865e1d24-i5",
+          "text": "child echo: hello canary",
+          "presentation": {
+            "label": {
+              "pending": "Echoing",
+              "completed": "Echoed"
+            },
+            "icon": {
+              "glyph": "Repeat"
+            }
+          },
+          "parentToolCallId": "da865e1d24-i4"
+        }
+      }
+    },
+    {
+      "seq": 17,
+      "type": "turn/completed",
+      "createdAt": 1796466707932,
+      "scope": {
+        "kind": "turn",
+        "turnId": "da865e1d24-t2"
+      },
+      "data": {
+        "providerThreadId": "echo_5557abd4fcb4_1",
+        "status": "completed"
+      }
+    },
+    {
+      "seq": 20,
+      "type": "item/completed",
+      "createdAt": 1796466707939,
+      "scope": {
+        "kind": "turn",
+        "turnId": "da865e1d24-t1"
+      },
+      "data": {
+        "providerThreadId": "echo_5557abd4fcb4_1",
+        "item": {
+          "type": "planSteps",
+          "id": "da865e1d24-i6",
+          "steps": [
+            {
+              "step": "Hear the prompt",
+              "status": "completed"
+            },
+            {
+              "step": "Echo \"hello canary\"",
+              "status": "completed"
+            },
+            {
+              "step": "Write the receipt",
+              "status": "completed"
+            }
+          ],
+          "explanation": "The echo agent's three-step plan.",
+          "status": "completed",
+          "presentation": {
+            "label": {
+              "pending": "Updating plan",
+              "completed": "Updated plan"
+            },
+            "icon": {
+              "glyph": "ListTodo"
+            },
+            "title": "Write the receipt"
+          }
+        }
+      }
+    },
+    {
+      "seq": 30,
+      "type": "item/completed",
+      "createdAt": 1796466708003,
+      "scope": {
+        "kind": "turn",
+        "turnId": "da865e1d24-t1"
+      },
+      "data": {
+        "providerThreadId": "echo_5557abd4fcb4_1",
+        "item": {
+          "type": "agentMessage",
+          "id": "da865e1d24-i10",
+          "text": "echo: HELLO CANARY\nproviderOptions (server): shout=true model=echo-1 promptMode=none\nBB_ECHO_PROVIDER_GREETING=hello from the daemon\necho_stamp: stamped: hello canary",
+          "presentation": {
+            "label": {
+              "pending": "Echoing",
+              "completed": "Echoed"
+            },
+            "icon": {
+              "glyph": "Repeat"
+            }
+          }
+        }
+      }
+    },
+    {
+      "seq": 33,
+      "type": "turn/completed",
+      "createdAt": 1796466708012,
+      "scope": {
+        "kind": "turn",
+        "turnId": "da865e1d24-t1"
+      },
+      "data": {
+        "providerThreadId": "echo_5557abd4fcb4_1",
+        "status": "completed"
+      }
+    }
+  ]
+}

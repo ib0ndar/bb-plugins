@@ -14,14 +14,14 @@ import type { ServerAdapter } from "../types";
 
 const levels = (...names: string[]) => names.map(reasoningEffort => ({ reasoningEffort }));
 const SONNET = "custom:mwapi:claude-sonnet-5-5", PLAIN = "custom:mwapi:plain", LATER = "custom:mwapi:later";
-const kira = (models: CatalogModel[]): CatalogProvider => ({ id: "acp-kira", available: true, state: "ready", reasoningLevels: ["low", "medium", "high", "xhigh", "max"],
+const assistant = (models: CatalogModel[]): CatalogProvider => ({ id: "acp-assistant", available: true, state: "ready", reasoningLevels: ["low", "medium", "high", "xhigh", "max"],
   permissionModes: ["accept-edits", "full"], permissionEnforcement: "agent-enforced", models });
 const catalog = (): CatalogProvider[] => [
   { id: "codex", available: true, state: "ready", permissionModes: ["accept-edits", "full"], models: [
     { model: "cheap", isDefault: true, defaultReasoningEffort: "low", supportedReasoningEfforts: levels("low", "medium", "high") },
     { model: "gpt-6-astra", defaultReasoningEffort: "low", supportedReasoningEfforts: levels("low") },
   ] },
-  kira([
+  assistant([
     // `ultra` is listed by the model but off the provider's ladder: the host would refuse it (D4).
     { model: SONNET, isDefault: true, defaultReasoningEffort: "medium", supportedReasoningEfforts: levels("low", "medium", "high", "ultra"), reasoningDiscovery: "known" },
     { model: PLAIN, defaultReasoningEffort: "", supportedReasoningEfforts: [], reasoningDiscovery: "known" },
@@ -30,7 +30,7 @@ const catalog = (): CatalogProvider[] => [
 ];
 const row = (id = "a", patch: Partial<Profile> = {}): Profile => ({ id, name: id, recommendedUse: "Routine", providerId: "codex", model: "cheap",
   effort: { min: "low", default: "low", max: "high" }, enabled: true, fallback: [], autoFallback: false, explicitOnly: false, permissionMode: "accept-edits", ...patch });
-const acpRow = (id = "kira", patch: Partial<Profile> = {}) => row(id, { providerId: "acp-kira", model: SONNET, effort: { min: "low", default: "medium", max: "high" }, permissionMode: "full", ...patch });
+const acpRow = (id = "assistant", patch: Partial<Profile> = {}) => row(id, { providerId: "acp-assistant", model: SONNET, effort: { min: "low", default: "medium", max: "high" }, permissionMode: "full", ...patch });
 const file = (profiles: Profile[]): ProfilesFile => ({ version: 1, profiles, default: profiles[0]!.id, presets: [], minted: {} });
 
 const cleanup: (() => Promise<unknown> | unknown)[] = [];
@@ -70,7 +70,7 @@ describe("provider-generic catalog", () => {
     const f = await fixture([acpRow(), row()]);
     const view = await f.read();
     expect(view.excluded).toEqual([]);
-    expect(view.providers.map(p => p.id)).toContain("acp-kira");
+    expect(view.providers.map(p => p.id)).toContain("acp-assistant");
   });
   it("suggests the closest listed id only when one candidate is closest (D3)", () => {
     expect(closestModel("gpt-6.2-astra", ["cheap", "gpt-6-astra", "claude-opus"])).toBe("gpt-6-astra");
@@ -83,10 +83,10 @@ describe("provider-generic catalog", () => {
 });
 
 describe("custom and profile spawn choices", () => {
-  it("accepts the observed ACP custom spawn (acp-kira, custom:mwapi:claude-sonnet-5-5) when the catalog lists it", async () => {
+  it("accepts the observed ACP custom spawn (acp-assistant, custom:mwapi:claude-sonnet-5-5) when the catalog lists it", async () => {
     const f = await fixture();
-    expect(await f.invoke({ providerId: "acp-kira", model: SONNET, effort: "high", permissionMode: "full" }))
-      .toMatchObject({ ok: true, profile: "custom", providerId: "acp-kira", model: SONNET, effort: "high", permissionMode: "full" });
+    expect(await f.invoke({ providerId: "acp-assistant", model: SONNET, effort: "high", permissionMode: "full" }))
+      .toMatchObject({ ok: true, profile: "custom", providerId: "acp-assistant", model: SONNET, effort: "high", permissionMode: "full" });
   });
   it("refuses an unlisted model as model-not-listed, not as a transient catalog outage", async () => {
     const f = await fixture();
@@ -101,31 +101,31 @@ describe("custom and profile spawn choices", () => {
 });
 
 describe("effort by discovery state (D4)", () => {
-  it("refuses ultra on acp-kira: the model lists it but the provider ladder does not", async () => {
+  it("refuses ultra on acp-assistant: the model lists it but the provider ladder does not", async () => {
     const f = await fixture();
-    expect(await f.invoke({ providerId: "acp-kira", model: SONNET, effort: "ultra" }))
-      .toMatchObject({ ok: false, message: expect.stringContaining("Effort ultra is not supported by acp-kira/custom:mwapi:claude-sonnet-5-5; supported: low, medium, high.") });
+    expect(await f.invoke({ providerId: "acp-assistant", model: SONNET, effort: "ultra" }))
+      .toMatchObject({ ok: false, message: expect.stringContaining("Effort ultra is not supported by acp-assistant/custom:mwapi:claude-sonnet-5-5; supported: low, medium, high.") });
     expect(validateProfile(acpRow("k", { effort: { min: "low", default: "medium", max: "ultra" } }), [], catalog())).toContain("Effort ultra is not supported");
   });
   it("a known model without efforts gets no level; a caller's effort is reported as ignored", async () => {
     const f = await fixture();
-    expect(await f.invoke({ providerId: "acp-kira", model: PLAIN, effort: "high" })).toMatchObject({ ok: true, effort: null, effortIgnored: "high" });
-    expect(await f.invoke({ providerId: "acp-kira", model: PLAIN })).not.toHaveProperty("effortIgnored"); // nothing requested, nothing ignored
+    expect(await f.invoke({ providerId: "acp-assistant", model: PLAIN, effort: "high" })).toMatchObject({ ok: true, effort: null, effortIgnored: "high" });
+    expect(await f.invoke({ providerId: "acp-assistant", model: PLAIN })).not.toHaveProperty("effortIgnored"); // nothing requested, nothing ignored
     expect(f.sent()).toEqual([null, null]);
     // A profile needs effort levels, so a profile naming the model is excluded.
     expect(profileExclusion(acpRow("p", { model: PLAIN }), [], catalog())).toMatchObject({ code: "effort-unsupported" });
   });
   it("an unknown model sends the requested level and reports it unverified", async () => {
     const f = await fixture();
-    const result = await f.invoke({ providerId: "acp-kira", model: LATER, effort: "high" });
+    const result = await f.invoke({ providerId: "acp-assistant", model: LATER, effort: "high" });
     expect(f.sent()).toEqual(["high"]);
     expect(result).toMatchObject({ ok: true, effort: null, effortRequested: "high", effortUnverified: true });
-    expect(await f.invoke({ providerId: "acp-kira", model: LATER, effort: "ultra" })).toMatchObject({ ok: false, message: expect.stringContaining("Effort ultra is not supported") });
+    expect(await f.invoke({ providerId: "acp-assistant", model: LATER, effort: "ultra" })).toMatchObject({ ok: false, message: expect.stringContaining("Effort ultra is not supported") });
   });
   it("an unrequested provider default is not reported as ignored", async () => {
     const f = await fixture([acpRow()]);
     const result = await f.invoke({});
-    expect(result).toMatchObject({ ok: true, profile: "kira", effort: "medium" });
+    expect(result).toMatchObject({ ok: true, profile: "assistant", effort: "medium" });
     expect(result).not.toHaveProperty("effortIgnored"); expect(result).not.toHaveProperty("effortRequested");
   });
 });
@@ -134,8 +134,8 @@ describe("permission modes (D5)", () => {
   it("refuses auto on ACP before any reservation: no counter or window change", async () => {
     const f = await fixture();
     const before = structuredClone([...f.kv]);
-    const result = await f.invoke({ providerId: "acp-kira", model: SONNET, permissionMode: "auto" });
-    expect(result).toMatchObject({ ok: false, message: expect.stringContaining("permission mode auto is not supported by acp-kira; supported: accept-edits, full") });
+    const result = await f.invoke({ providerId: "acp-assistant", model: SONNET, permissionMode: "auto" });
+    expect(result).toMatchObject({ ok: false, message: expect.stringContaining("permission mode auto is not supported by acp-assistant; supported: accept-edits, full") });
     expect(String(result.message)).toContain("agent-enforced");
     expect([...f.kv]).toEqual(before);
     expect((await f.protocol.counters(f.config.projectId)).spawnsUsed).toBe(0);
@@ -143,7 +143,7 @@ describe("permission modes (D5)", () => {
   });
   it("marks the ACP provider agent-enforced in the profile view and the spawn tool description", async () => {
     const f = await fixture();
-    expect((await f.read()).providers.find(p => p.id === "acp-kira")).toMatchObject({ permissionEnforcement: "agent-enforced" });
+    expect((await f.read()).providers.find(p => p.id === "acp-assistant")).toMatchObject({ permissionEnforcement: "agent-enforced" });
     const { registerTools } = await import("./tools"), registered: { name: string; description: string }[] = [];
     registerTools({ registerTool: (def: { name: string; description: string }) => registered.push(def) } as never, {} as never, f.protocol);
     expect(registered.find(t => t.name === "wprojects_spawn")?.description).toContain("agent-enforced");
@@ -153,20 +153,20 @@ describe("permission modes (D5)", () => {
 describe("one failing provider and the shared host cache (review m5)", () => {
   it("keeps the healthy host entries and re-reads only the failing provider", async () => {
     const f = await fixture([row(), acpRow()]);
-    const failed = () => catalog().map(p => p.id === "acp-kira" ? { ...p, state: "models-failed" as const, loadError: { code: "failed", message: "failed" }, models: [] } : p);
+    const failed = () => catalog().map(p => p.id === "acp-assistant" ? { ...p, state: "models-failed" as const, loadError: { code: "failed", message: "failed" }, models: [] } : p);
     vi.mocked(f.adapter.providerCatalog).mockImplementation(async (_id: string, ids?: readonly string[]) => failed().filter(p => !ids || ids.includes(p.id)));
     const first = await f.read();
-    expect(first.excluded.find(e => e.id === "kira")).toMatchObject({ code: "models-failed:failed" });
+    expect(first.excluded.find(e => e.id === "assistant")).toMatchObject({ code: "models-failed:failed" });
     const calls = () => vi.mocked(f.adapter.providerCatalog).mock.calls.map(([, ids]) => ids);
     const before = calls().length;
     const second = await f.read();
-    expect(calls().slice(before)).toEqual([["acp-kira"]]);
+    expect(calls().slice(before)).toEqual([["acp-assistant"]]);
     expect(second.providers.find(p => p.id === "codex")).toMatchObject({ state: "ready" });
-    expect(second.excluded.find(e => e.id === "kira")).toMatchObject({ code: "models-failed:failed" });
+    expect(second.excluded.find(e => e.id === "assistant")).toMatchObject({ code: "models-failed:failed" });
     vi.mocked(f.adapter.providerCatalog).mockImplementation(async (_id: string, ids?: readonly string[]) => catalog().filter(p => !ids || ids.includes(p.id)));
     const healed = await f.read();
-    expect(healed.excluded.find(e => e.id === "kira")).toBeUndefined();
-    expect(healed.providers.map(p => p.id)).toEqual(["codex", "acp-kira"]);
+    expect(healed.excluded.find(e => e.id === "assistant")).toBeUndefined();
+    expect(healed.providers.map(p => p.id)).toEqual(["codex", "acp-assistant"]);
     const settled = calls().length; await f.read(); expect(calls().length).toBe(settled);
   });
 });
@@ -174,22 +174,22 @@ describe("one failing provider and the shared host cache (review m5)", () => {
 describe("inherited project defaults on a custom spawn (review m6)", () => {
   it("drops an inherited effort the model does not allow: no level sent, no effortIgnored; a caller's own level is still refused", async () => {
     const f = await fixture([row()], undefined, { effort: "xhigh" });
-    const result = await f.invoke({ providerId: "acp-kira", model: SONNET, permissionMode: "full" });
+    const result = await f.invoke({ providerId: "acp-assistant", model: SONNET, permissionMode: "full" });
     expect(result).toMatchObject({ ok: true, effort: null });
     expect(result).not.toHaveProperty("effortIgnored"); expect(result).not.toHaveProperty("effortRequested");
     expect(f.sent()).toEqual([null]);
-    expect(await f.invoke({ providerId: "acp-kira", model: SONNET, permissionMode: "full", effort: "xhigh" }))
-      .toMatchObject({ ok: false, message: expect.stringContaining("Effort xhigh is not supported by acp-kira") });
+    expect(await f.invoke({ providerId: "acp-assistant", model: SONNET, permissionMode: "full", effort: "xhigh" }))
+      .toMatchObject({ ok: false, message: expect.stringContaining("Effort xhigh is not supported by acp-assistant") });
     expect(f.sent()).toEqual([null]);
   });
   it("refuses an inherited permission mode the provider lacks, naming the project default; never mapped", async () => {
     const f = await fixture([row()], undefined, { permissionMode: "auto" });
     const before = structuredClone([...f.kv]);
-    const result = await f.invoke({ providerId: "acp-kira", model: SONNET, effort: "high" });
-    expect(result).toMatchObject({ ok: false, message: expect.stringContaining("project default permission mode auto is not supported by acp-kira; supported: accept-edits, full") });
+    const result = await f.invoke({ providerId: "acp-assistant", model: SONNET, effort: "high" });
+    expect(result).toMatchObject({ ok: false, message: expect.stringContaining("project default permission mode auto is not supported by acp-assistant; supported: accept-edits, full") });
     expect(String(result.message)).toContain("pass permissionMode explicitly");
     expect([...f.kv]).toEqual(before); expect(f.adapter.spawnChild).not.toHaveBeenCalled();
-    expect(await f.invoke({ providerId: "acp-kira", model: SONNET, effort: "high", permissionMode: "full" })).toMatchObject({ ok: true, permissionMode: "full" });
+    expect(await f.invoke({ providerId: "acp-assistant", model: SONNET, effort: "high", permissionMode: "full" })).toMatchObject({ ok: true, permissionMode: "full" });
   });
 });
 
@@ -205,7 +205,7 @@ describe("effort receipt (D4)", () => {
   });
   it("a spawn reports the recorded level the model lists, and null for a level recorded on a known empty model", async () => {
     const f = await fixture([row()], () => "medium");
-    expect(await f.invoke({ providerId: "acp-kira", model: SONNET })).toMatchObject({ ok: true, effort: "medium" });
-    expect(await f.invoke({ providerId: "acp-kira", model: PLAIN })).toMatchObject({ ok: true, effort: null });
+    expect(await f.invoke({ providerId: "acp-assistant", model: SONNET })).toMatchObject({ ok: true, effort: "medium" });
+    expect(await f.invoke({ providerId: "acp-assistant", model: PLAIN })).toMatchObject({ ok: true, effort: null });
   });
 });

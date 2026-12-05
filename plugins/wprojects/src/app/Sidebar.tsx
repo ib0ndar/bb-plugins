@@ -1,11 +1,15 @@
-import {aggregateStatusBadge,aggregateStatusLabel} from './project-facts';
+import {SidebarTitleHint} from './SidebarTitleHint';
+import {SidebarSlider} from './SidebarSlider';
+import {ChatMark,markLabels} from './ChatMark';
+import {projectTurns, threadTurn, type BoardTurn, type JudgedEnding} from '../thread-turn';
+import {requestAgentsPanel} from './agents-focus';
 import {useInteractionPlacement} from './interaction-placement';
 import { ListSkeleton, ReadError } from './ListState';
 import { Button } from "../components/ui/button";
 import { ThreadAppearance } from './ThreadAppearance';
 import { AppearanceVisual } from './AppearanceVisual';
-import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
-import { appAdapter, CoordinatorNotifications, ProjectIcon, ThreadRowMenu, ShellIcon, useListRowAffordances, useProjectSignalState, useChatMarks, useListThreads, useNativeChatOpen, useSidebarChats, useShellData, useShellHost, useShellRpc } from '../bb-adapter-app';
+import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
+import { CoordinatorNotifications, ThreadRowMenu, ShellIcon, useCurrentEndings, useListRowAffordances, useProjectSignalState, useChatMarks, useListThreads, useNativeChatOpen, useSidebarChats, useShellData, useShellHost, useShellRpc } from '../bb-adapter-app';
 import type { ShellProject, ShellPreferences } from '../shell-contract';
 import { useGuardedNavigation as useShellNavigation } from './navigation-guard';
 import { IdentityEditor, StartChat } from './ShellForms';
@@ -13,27 +17,24 @@ import { guardNavigation } from './navigation-guard';
 import { t } from './strings';
 import { ShellNotice, ordered } from './shell-shared';
 import { threadRowButton } from './open-thread';
-import type { ProjectThread } from '../types';
+import type { EnabledProjectState, ProjectThread } from '../types';
 import { Pencil, PanelRight, ArchiveRestore, RotateCw } from 'lucide-react';
-import { StatusMark } from './StatusMark';
-import { UnreadMarker } from './UnreadMarker';
-import { projectIndicator, rowIndicator, subtreeIndicator, indicatorLabel } from './thread-signal';
-import { descendantsOf } from './tree';
 import { SectionHeader, GroupHeader, ToggleRow } from './SidebarHeaders';
 import { PinnedList, mergePinOrder } from './PinnedList';
 
-function NativeThreadRow({thread,descendants=[],selected,onOpen,unread,resolved=false,date,color}:{color?:string;thread:ProjectThread;descendants?:readonly ProjectThread[];selected:boolean;onOpen:(split:boolean)=>void;unread:boolean;resolved?:boolean;date?:number}) {
+function NativeThreadRow({thread,projectId,selected,onOpen,unread,resolved=false,judged,state,color,family}:{family?:BoardTurn;color?:string;thread:ProjectThread;projectId?:string;selected:boolean;onOpen:(split:boolean)=>void;unread:boolean;resolved?:boolean;judged?:JudgedEnding;state?:EnabledProjectState}) {
   const {hasDraft,inSplit,splitProps}=useListRowAffordances(thread.id);
-  const signal=subtreeIndicator({...thread,isUnread:unread},descendants,resolved);
+  const fact=threadTurn({...thread,isUnread:unread},state,judged);
   const descriptionId=useId();
-  const at=date??activityAt(thread);
-  const time=chatTime(at);
-  const description=[indicatorLabel(signal),unread?t('row.unread'):'',hasDraft?'Unsent draft':'',inSplit?'Open in split':'',time].filter(Boolean).join(', ');
-  return <div data-thread-id={thread.id} className={`wp-row wp-chat-link wp-row-host ${selected?'wp-selected':''} ${resolved?'wp-resolved':''}`}><ThreadRowMenu threadId={thread.id} name={thread.title}><button className="wp-root" aria-label={thread.title} aria-describedby={descriptionId} aria-current={selected?'page':undefined} {...splitProps} {...threadRowButton(target=>onOpen(target==='tab'),thread.href)}>
+  const followUp=resolved?undefined:fact.followUp??(fact.checkOnly?fact:undefined);
+  const request=followUp&&family?.details.find(entry=>entry.thread.id!==thread.id&&entry.fact.mark==='needsYou'&&!entry.fact.checkOnly);
+  const reasons=[request&&request.thread.title+' · '+request.fact.reason,followUp?.reason,followUp?.action,...(resolved?[]:fact.details??[])].filter(Boolean);
+  const description=[!resolved && fact.mark && fact.mark!=='unread'?markLabels[fact.mark]:'',...reasons,unread?'Unread':'',hasDraft?'Unsent draft':'',inSplit?'Open in split':''].filter(Boolean).join(', ');
+  return <div data-thread-id={thread.id} className={`wp-row wp-chat-link wp-row-host ${selected?'wp-selected':''} ${resolved?'wp-resolved':''}`}><ThreadRowMenu threadId={thread.id} projectId={projectId} name={thread.title}><button className="wp-root" aria-label={thread.title} aria-describedby={descriptionId} aria-current={selected?'page':undefined} {...splitProps} {...threadRowButton(target=>onOpen(target==='tab'),thread.href)}>
     <span className="wp-chat-status" aria-hidden="true"><ThreadAppearance threadId={thread.id} color={color} size={20}/></span>
     <SidebarTitle text={thread.title} unread={unread} chat/>
     {(hasDraft||inSplit)&&<span className="wp-chat-affordances">{hasDraft&&<Pencil size={12} aria-label="Unsent draft"/>}{inSplit&&<PanelRight size={12} aria-label="Open in split"/>}</span>}
-    <span className="wp-row-time wp-chat-date" title={`${description}, ${chatTimeTitle(at)}`}>{signal?<StatusMark state={signal} size={12}/>:time}</span>
+    <span className="wp-signal-cell" title={reasons.join(' · ')||undefined}><ChatMark mark={resolved?null:fact.mark}/></span>
     <span id={descriptionId} style={{display:'none'}}>{description}</span>
   </button></ThreadRowMenu></div>;
 }
@@ -111,7 +112,7 @@ function readClosedSections():SidebarSection[] {
   try { const value=JSON.parse(window.localStorage.getItem(SECTION_STORAGE_KEY) ?? '[]'); return Array.isArray(value)?value.filter((v):v is SidebarSection=>SIDEBAR_SECTIONS.includes(v)):[]; }
   catch { return []; }
 }
-function ArchivedChats({rows,onOpen,refresh,activeThreadId}:{rows:{thread:ProjectThread}[];onOpen:(id:string)=>void;refresh:()=>void;activeThreadId:string|null}) {
+function ArchivedChats({rows,onOpen,refresh,activeThreadId,canUnarchive}:{rows:{thread:ProjectThread;projectId:string|null}[];canUnarchive:(id:string,projectId:string)=>boolean;onOpen:(id:string)=>void;refresh:()=>void;activeThreadId:string|null}) {
   const call=useShellRpc();
   const marks=useChatMarks(rows.map(row=>row.thread.id));
   const [page,setPage]=useState(0);
@@ -119,39 +120,30 @@ function ArchivedChats({rows,onOpen,refresh,activeThreadId}:{rows:{thread:Projec
   if(rows.length===0)return <p className="wp-note">{t('navigation.archivedChatsEmpty')}</p>;
   if(marks.error)return <button className="wp-row wp-show-more" onClick={()=>void marks.refresh()}><span className="wp-ico" aria-hidden="true"><RotateCw size={14} strokeWidth={1.75}/></span><span>{t('navigation.archivedChatsError')}</span></button>;
   if(!marks.ready)return <p className="wp-note" role="status">{t('navigation.archivedChatsLoading')}</p>;
-  const resolvedAt=(id:string)=>marks.marks[id];
   const sorted=[...rows].sort((a,b)=>{
     const ra=a.thread.id in marks.marks, rb=b.thread.id in marks.marks;
     return ra!==rb?(ra?-1:1):(b.thread.updatedAt??0)-(a.thread.updatedAt??0);
   });
-  const unarchive=(id:string)=>{setFailed('');void call('setResolved',{threadId:id,resolved:false}).then(()=>{refresh();void marks.refresh();},()=>setFailed(id));};
+  const unarchive=(id:string,projectId:string|null)=>{if(!projectId||!canUnarchive(id,projectId))return;setFailed('');void call('setResolved',{threadId:id,resolved:false,projectId}).then(()=>{refresh();void marks.refresh();},()=>setFailed(id));};
   return <div className="wp-archived-chats">
-    {boundedChatRows(sorted,page,activeThreadId).map(row=>{const at=resolvedAt(row.thread.id);return <div key={row.thread.id} className="wp-row wp-archived-chat">
-      <button className="wp-root" aria-label={row.thread.title} {...threadRowButton(()=>onOpen(row.thread.id),row.thread.href)}><span className="wp-chat-status" aria-hidden="true"/><span className="wp-chat-title">{row.thread.title}</span><span className="wp-row-time wp-chat-date" title={chatTimeTitle(at??0)}>{chatTime(at??0)}</span></button>
-      <button className="wp-slot" title={t('navigation.unarchiveChat')} aria-label={`${t('navigation.unarchiveChat')} ${row.thread.title}`} onClick={()=>unarchive(row.thread.id)}><ArchiveRestore size={14} strokeWidth={1.75} aria-hidden="true"/></button>
+    {boundedChatRows(sorted,page,activeThreadId).map(row=>{return <div key={row.thread.id} className="wp-row wp-archived-chat">
+      <button className="wp-root" aria-label={row.thread.title} {...threadRowButton(()=>onOpen(row.thread.id),row.thread.href)}><span className="wp-chat-status" aria-hidden="true"/><span className="wp-chat-title">{row.thread.title}</span></button>
+      <button className="wp-slot" title={t('navigation.unarchiveChat')} aria-label={`${t('navigation.unarchiveChat')} ${row.thread.title}`} disabled={!row.projectId||!canUnarchive(row.thread.id,row.projectId)} onClick={()=>unarchive(row.thread.id,row.projectId)}><ArchiveRestore size={14} strokeWidth={1.75} aria-hidden="true"/></button>
     </div>;})}
     {failed&&<p className="wp-note" role="alert">{t('navigation.unarchiveChatError')}</p>}
     {sorted.length>CHAT_PAGE_SIZE&&<ToggleRow label={hasNextChatPage(sorted.length,page)?SHOW_MORE:t('navigation.showLess')} count={hiddenChats(sorted.length,page)} expanded={page>0} ariaLabel={`${hasNextChatPage(sorted.length,page)?SHOW_MORE:t('navigation.showLess')} archived chats`} onClick={()=>setPage(hasNextChatPage(sorted.length,page)?page+1:0)}/>}
   </div>;
 }
-/** Unread is independent from activity and stays beside the truncated title. */
+/** The title retains unread emphasis even when a higher-priority mark occupies the cell. */
 function SidebarTitle({text,unread,chat=false}:{text:string;unread:boolean;chat?:boolean}) {
-  return <span className={`wp-sidebar-title ${chat?'wp-chat-title':''} ${unread?'wp-title-unread':''}`} title={text}><span className="wp-sidebar-name">{text}</span>{unread&&<UnreadMarker/>}</span>;
+  return <span className={`wp-sidebar-title ${chat?'wp-chat-title':''} ${unread?'wp-title-unread':''}`} title={text}><span className="wp-sidebar-name">{text}</span></span>;
 }
-function ProjectSignal({threads,coordinatorId,projectId,resolved}:{threads:ProjectThread[];coordinatorId?:string;projectId:string;resolved:Record<string,boolean>}) {
-  if(coordinatorId)return <ManagedProjectSignal coordinatorId={coordinatorId} projectId={projectId}/>;
-  const signal=projectIndicator(threads,{},resolved);
-  const count=signal ? threads.filter(thread=>rowIndicator(thread,undefined,resolved[thread.id])===signal).length : 0;
-  return signal ? <span className="wp-project-signal-value"><StatusMark state={signal} size={12}/><span>{count}</span></span> : null;
-}
-function ManagedProjectSignal({coordinatorId,projectId}:{coordinatorId:string;projectId:string}) {
-  const state=useProjectSignalState(coordinatorId,projectId);
-  // Loading/failure without a known snapshot cannot rank managed attention safely.
-  if (!state.state?.enabled) return null;
-  const rows=state.state.agents;
-  const status=aggregateStatusLabel(state);
-  const highest=(['needsYou','failed','unread','working','ready','waiting'] as const).find(key=>(rows?.[key] ?? 0)>0);
-  return highest ? <span className="wp-project-signal-value" data-wp-counts-stale={!!status||undefined} title={status||undefined} aria-label={status?`${rows![highest]} ${t(highest==='ready'?'rows.idle':`rows.${highest}`)}. ${status}`:undefined}><StatusMark state={highest} size={12}/><span>{rows![highest]}</span>{status&&<span className="text-xs text-muted-foreground">{aggregateStatusBadge(state)}</span>}</span> : null;
+function ProjectSignalSource({project, report}:{project:ShellProject;report:(id:string,state:EnabledProjectState|undefined,stale:boolean)=>void}) {
+  const read=useProjectSignalState(project.coordinatorId??'',project.id);
+  const state=read.state?.enabled?read.state:undefined;
+  const stale=read.status!=='ready'||!!read.displayFreshness;
+  useLayoutEffect(()=>report(project.id,state,stale),[project.id,state,stale,report]);
+  return null;
 }
 function ProjectRow({
   project,
@@ -160,6 +152,7 @@ function ProjectRow({
   selected,
   chatActive,
   threads,
+  needsOwner,
   onSelectedAgain,
   onNavigate,
 }: {
@@ -169,15 +162,12 @@ function ProjectRow({
   selected: boolean;
   chatActive: boolean;
   threads: ProjectThread[];
+  needsOwner:boolean;
   onSelectedAgain: () => void;
   onNavigate?: () => void;
 }) {
   const nav = useShellNavigation();
   const native = useNativeChatOpen();
-  const marks = useChatMarks(threads.filter(thread=>thread.parentId===null).map(thread=>thread.id), project.id);
-  const resolved = Object.fromEntries(Object.keys(marks.marks).map(id=>[id,true]));
-  // Project unread belongs to its current native coordinator conversation only.
-  const unread = project.coordinatorStatus==='ready' && !!project.coordinatorId && threads.some(thread=>thread.id===project.coordinatorId && thread.isUnread);
   const call = useShellRpc();
   const host = useShellHost();
   const [editing, setEditing] = useState(false);
@@ -210,6 +200,14 @@ function ProjectRow({
   const [name, setName] = useState(project.name);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
+  const [boardUnavailable,setBoardUnavailable]=useState(false);
+  const openBoard=()=>{
+    setBoardUnavailable(false);
+    const unavailable=()=>setBoardUnavailable(true);
+    const coordinator=project.coordinatorId;
+    if(!coordinator){unavailable();void refresh();return;}
+    native.project(project.id,coordinator,false,unavailable,()=>{requestAgentsPanel(coordinator,coordinator,unavailable);onNavigate?.();});
+  };
   const pinned = prefs.pinned.includes(project.id);
   const change = async (kind: 'pin' | 'archive') => {
     setBusy(true);
@@ -249,10 +247,10 @@ function ProjectRow({
           onPointerDown={event=>{if(event.button===0 && project.coordinatorId)native.warmProject?.(project.id,project.coordinatorId);}}
         >
           <span className="wp-project-status" aria-hidden="true"><AppearanceVisual visual={project.visual} fallback={project.presentation.icon} color={project.presentation.color} size={20}/></span>
-          <SidebarTitle text={project.name} unread={unread}/>
-          <span className="wp-project-signal">{marks.ready&&<ProjectSignal resolved={resolved} projectId={project.id} threads={threads} coordinatorId={project.coordinatorStatus==='ready' ? project.coordinatorId ?? undefined : undefined}/>}</span>
+          <SidebarTitle text={project.name} unread={false}/>
         </button>
-        <div className="wp-menu wp-project-menu">
+        {needsOwner&&<button data-pin-no-drag className="wp-project-action wp-signal-cell" aria-label={`Open Task Board for ${project.name}`} onClick={openBoard}><ChatMark mark="needsYou"/></button>}
+        <div className="wp-menu wp-project-menu" data-pin-no-drag>
           <button ref={menuTrigger} aria-label={t('navigation.actionsFor',{name:project.name})} aria-expanded={menuOpen} onKeyDown={e=>{if(e.key==='Escape'&&menuOpen){e.preventDefault();e.stopPropagation();setMenuOpen(false);menuTrigger.current?.focus();}}} onClick={()=>setMenuOpen(!menuOpen)}><ShellIcon name="Ellipsis"/></button>
           <div ref={menu} popover="auto" className="wp-menu-content" style={{display:menuOpen?'block':'none'}} onKeyDown={e=>{if(e.key==='Escape'){e.preventDefault();e.stopPropagation();setMenuOpen(false);menuTrigger.current?.focus();}}} onClick={e=>{const item=(e.target as HTMLElement).closest('button');if(item&&!item.hasAttribute('data-keep-menu-open'))setMenuOpen(false);}}>
             {project.coordinatorStatus==='ready'&&project.coordinatorId&&<details><summary><ShellIcon name="ExternalLink"/>{t('navigation.openIn')} ›</summary><button onClick={()=>native.project(project.id,project.coordinatorId!,false,()=>setError(t('card.error.open')),onNavigate)}>{t('navigation.nativeChat')}</button><button onClick={()=>native.project(project.id,project.coordinatorId!,true,()=>setError(t('card.error.open')),onNavigate)}>{t('navigation.split')}</button></details>}
@@ -271,10 +269,13 @@ function ProjectRow({
           </div>
         </div>
       </div>
-      <ShellNotice error={error} />
-      {renaming && <dialog ref={renameDialog} className="wp-shell wp-dialog" aria-label={t('navigation.rename')} onKeyDown={e=>{if(e.key==='Escape')e.stopPropagation();}} onCancel={e=>{e.preventDefault();if(!busy)closeRename();}}><form onSubmit={e=>{e.preventDefault();const trimmed=name.trim();if(!trimmed)return;setBusy(true);setError('');void host.rename(project.id,trimmed).then(async()=>{await refresh();closeRename();}).catch(e=>setError(e instanceof Error?e.message:t('navigation.renameError'))).finally(()=>setBusy(false));}}><label>{t('navigation.projectName')}<input autoFocus maxLength={200} value={name} onChange={e=>setName(e.target.value)}/></label><ShellNotice error={error}/><div className="wp-actions"><Button variant="default" size="default" disabled={busy||!name.trim()} type="submit">{t('navigation.save')}</Button><Button variant="outline" size="default" disabled={busy} type="button" onClick={closeRename}>{t('common.cancel')}</Button></div></form></dialog>}
-      {replace && <StartChat project={project} replace onClose={()=>setReplace(false)} onSaved={refresh} />}
-      {editing && <IdentityEditor anchor={menuTrigger.current} project={project} onClose={() => setEditing(false)} onSaved={refresh} />}
+      <div data-pin-no-drag>
+        {boardUnavailable&&<div role="alert">Task Board unavailable · <button type="button" onClick={openBoard}>Try again</button></div>}
+        <ShellNotice error={error} />
+        {renaming && <dialog ref={renameDialog} className="wp-shell wp-dialog" aria-label={t('navigation.rename')} onKeyDown={e=>{if(e.key==='Escape')e.stopPropagation();}} onCancel={e=>{e.preventDefault();if(!busy)closeRename();}}><form onSubmit={e=>{e.preventDefault();const trimmed=name.trim();if(!trimmed)return;setBusy(true);setError('');void host.rename(project.id,trimmed).then(async()=>{await refresh();closeRename();}).catch(e=>setError(e instanceof Error?e.message:t('navigation.renameError'))).finally(()=>setBusy(false));}}><label>{t('navigation.projectName')}<input autoFocus maxLength={200} value={name} onChange={e=>setName(e.target.value)}/></label><ShellNotice error={error}/><div className="wp-actions"><Button variant="default" size="default" disabled={busy||!name.trim()} type="submit">{t('navigation.save')}</Button><Button variant="outline" size="default" disabled={busy} type="button" onClick={closeRename}>{t('common.cancel')}</Button></div></form></dialog>}
+        {replace && <StartChat project={project} replace onClose={()=>setReplace(false)} onSaved={refresh} />}
+        {editing && <IdentityEditor anchor={menuTrigger.current} project={project} onClose={() => setEditing(false)} onSaved={refresh} />}
+      </div>
     </div>
   );
 }
@@ -283,6 +284,8 @@ export function ProjectsSidebar({ activeThreadId,activeProjectId,onNavigate }: {
   const chats = useSidebarChats(roster.data?.projects,!!roster.data||!!roster.error);
   const [showArchived,setShowArchived]=useState(false);
   const list=useListThreads(showArchived);
+  const endingRead=useCurrentEndings(list.rows.filter(row=>!row.archived).map(row=>row.thread));
+  const judged=endingRead.data;
   useEffect(()=>{if(showArchived&&list.archived?.status==='ready'&&list.archived?.hasNextPage&&!list.archived.isFetchingNextPage&&!list.archived.isFetchNextPageError) void list.archived.fetchNextPage();},[showArchived,list.archived?.status,list.archived?.hasNextPage,list.archived?.isFetchingNextPage,list.archived?.isFetchNextPageError,list.archived?.fetchNextPage]);
   const nav = useShellNavigation();
   const native = useNativeChatOpen();
@@ -332,13 +335,33 @@ export function ProjectsSidebar({ activeThreadId,activeProjectId,onNavigate }: {
   const candidates=placement.rows;
   const pinnedChats=candidates.filter(row=>row.pinned);
   const chatRows=candidates.filter(row=>!row.pinned);
-  const chatMarks=useChatMarks(candidates.map(row=>row.thread.id));
+  const chatMarks=useChatMarks(list.rows.filter(row=>!row.archived).map(row=>row.thread.id));
+  const [states,setStates]=useState<Record<string,EnabledProjectState|undefined>>({});
+  const [staleStates,setStaleStates]=useState<Record<string,boolean>>({});
+  const report=useCallback((id:string,state:EnabledProjectState|undefined,stale:boolean)=>{
+    setStaleStates(old=>!!old[id]===stale?old:{...old,[id]:stale});
+    setStates(old=>{
+      const visible=stale ? old[id]??state : state;
+      return old[id]===visible?old:{...old,[id]:visible};
+    });
+  },[]);
+  const members=(id:string)=>list.rows.filter(row=>row.projectId===id&&!row.archived).map(row=>({...row.thread,isUnread:row.unread}));
+  const families=new Map<string,BoardTurn>();
+  const ownerProjects=new Set<string>();
+  for(const project of activeProjects){
+    for(const turn of projectTurns(members(project.id),project.coordinatorId,states[project.id],judged,chatMarks.marks)){
+      families.set(turn.thread.id,turn);
+      if(turn.group==='Your turn')ownerProjects.add(project.id);
+    }
+  }
   // Unknown list cardinality owns the final host viewport, not a guessed row count.
   // Reveal the cold list atomically after classification and marks settle; refreshes
   // retain the already painted list and its native scrolling boundary.
   const painted=useRef(false);
   if((roster.data||roster.error)&&list.status!=='loading'&&(!chats.checking||roster.error)&&(chatMarks.ready||chatMarks.error))painted.current=true;
   const loading=!painted.current;
+  const stale=!!roster.error || list.status!=='ready' || endingRead.status!=='ready' ||
+    !!chatMarks.error || activeProjects.some(project=>staleStates[project.id]);
   // A resolved chat that needs the owner or runs again is shown by its live state in its date group; the server clears the mark next.
   const isResolvedRow=(row:typeof candidates[number])=>row.thread.id in chatMarks.marks&&!isLiveThread(row.thread);
   const resolvedAtOf=(row:typeof candidates[number])=>chatMarks.marks[row.thread.id]??activityAt(row.thread);
@@ -347,16 +370,14 @@ export function ProjectsSidebar({ activeThreadId,activeProjectId,onNavigate }: {
   const archiveDays=roster.data?.preferences.resolvedArchiveDays??DEFAULT_ARCHIVE_DAYS;
   const grouped=Object.fromEntries(CHAT_GROUPS.map(([key])=>[key,dateRows.filter(row=>placement.groupOf(row)===key)])) as Record<ChatGroup,typeof chatRows>;
   const activeChat=dateRows.find(row=>row.thread.id===rootId);
-  const subtreeThreads=list.rows.filter(row=>!row.hidden&&!row.archived).map(row=>row.thread);
-  const nativeRow=(row:typeof candidates[number],date?:number)=><NativeThreadRow key={row.thread.id} descendants={descendantsOf(row.thread.id,subtreeThreads)} color={roster.data?.projects.find(p=>p.id===row.projectId)?.presentation.color} unread={row.unread} thread={row.thread} date={date} resolved={isResolvedRow(row)} selected={rootId===row.thread.id} onOpen={split=>native.plain(row.thread.id,split,onNavigate)}/>;
-  const resolvedDate=(row:typeof candidates[number])=>resolvedAtOf(row);
+  const nativeRow=(row:typeof candidates[number])=><NativeThreadRow family={families.get(row.thread.id)} state={states[row.projectId??'']} key={row.thread.id} projectId={row.projectId??undefined} judged={judged[row.thread.id]} color={roster.data?.projects.find(p=>p.id===row.projectId)?.presentation.color} unread={row.unread} thread={row.thread} resolved={isResolvedRow(row)} selected={rootId===row.thread.id} onOpen={split=>native.plain(row.thread.id,split,onNavigate)}/>;
   const resolvedGroup=resolvedRows.length===0?null:<div key="resolved" className="wp-chat-group" data-group="resolved"><GroupHeader label={t('navigation.chatGroup.resolved')} count={resolvedRows.length} open={resolvedOpen} onToggle={toggleResolved}/>
     {resolvedOpen&&archiveDays!=='never'&&<p className="wp-cap">{t(archiveDays===1?'navigation.resolvedCaptionOne':'navigation.resolvedCaption',{count:archiveDays})}</p>}
-    {(resolvedOpen?boundedChatRows(resolvedRows,chatPages.resolved??0,rootId):[]).map(row=>nativeRow(row,resolvedDate(row)))}
+    {(resolvedOpen?boundedChatRows(resolvedRows,chatPages.resolved??0,rootId):[]).map(row=>nativeRow(row))}
     {resolvedOpen&&pageControl('resolved',resolvedRows.length)}
   </div>;
   const archivedChats=list.rows.filter(row=>!row.hidden&&row.archived&&!chats.coordinatorIds.includes(row.thread.id)&&!roster.data?.projects.some(p=>p.coordinatorId===row.thread.id));
-  const projectProps=(project:ShellProject)=>({project,threads:list.rows.filter(row=>row.projectId===project.id && !row.archived).map(row=>({...row.thread,isUnread:row.unread})),prefs:{...roster.data!.preferences,order:allProjects.map(p=>p.id)},selected:projectId===project.id,chatActive:projectId===project.id && !!rootId && rootId===project.coordinatorId,onSelectedAgain:()=>setExpanded(false),onNavigate,refresh:roster.refresh});
+  const projectProps=(project:ShellProject)=>({project,needsOwner:ownerProjects.has(project.id),threads:members(project.id),prefs:{...roster.data!.preferences,order:allProjects.map(p=>p.id)},selected:projectId===project.id,chatActive:projectId===project.id && !!rootId && rootId===project.coordinatorId,onSelectedAgain:()=>setExpanded(false),onNavigate,refresh:roster.refresh});
   // Pinned rows can be dragged by their handle or moved with Alt+Arrow (PinnedList); the order
   // lives next to the collapsed-section state, so it survives reloads without touching the roster.
   const pinnedEntries=[
@@ -374,26 +395,32 @@ export function ProjectsSidebar({ activeThreadId,activeProjectId,onNavigate }: {
     {showArchivedProjects&&archived.map(project=><div className="wp-row wp-archive-row" key={project.id}><span className="wp-ico" aria-hidden="true"><AppearanceVisual visual={project.visual} fallback={project.presentation.icon} color={project.presentation.color} size={20}/></span><span className="wp-chat-title">{project.name}</span><button className="wp-slot" title={t('navigation.unarchiveChat')} aria-label={t('navigation.unarchive',{name:project.name})} onClick={()=>{setArchiveError('');void call('preferences',{...roster.data!.preferences,archived:(roster.data!.preferences.archived??[]).filter(id=>id!==project.id)}).then(()=>roster.refresh()).catch(e=>setArchiveError(e instanceof Error?e.message:t('navigation.unarchiveError')));}}><ArchiveRestore size={14} strokeWidth={1.75} aria-hidden="true"/></button></div>)}
   </div>;
   return (
-    <aside className="wp-shell wp-sidebar wp-host-list" aria-busy={loading} data-loading={loading} {...placement.handlers}>
+    <aside className="wp-shell wp-sidebar wp-host-list" aria-busy={loading} data-loading={loading} data-stale={stale} {...placement.handlers}>
+      <SidebarSlider/><SidebarTitleHint/>
+      {activeProjects.map(project=><ProjectSignalSource key={project.id} project={project} report={report}/>)}
       {loading&&<div className="wp-sidebar-loading" role="status">Loading projects and chats…</div>}
       <div className="wp-sidebar-content">
+          {!loading&&stale&&!list.updating&&<span role="status">Last known</span>}
+          {list.updating&&<span role="status">Updating…</span>}
+          {list.refresh&&<ShellNotice error={list.error} retry={list.refresh}/>}
           <ShellNotice error={roster.error} retry={() => void roster.refresh()} />
-              {(pinnedProjects.length>0||pinnedChats.length>0) && <section className="wp-sec wp-pinned"><SectionHeader label={t('navigation.pinned')} count={pinnedProjects.length+pinnedChats.length} open={sectionOpen('pinned')} onToggle={()=>toggleSection('pinned')}/>
+              {(pinnedProjects.length>0||pinnedChats.length>0) && <section className="wp-sec wp-pinned"><SectionHeader needsOwner={!sectionOpen('pinned')&&(pinnedProjects.some(project=>ownerProjects.has(project.id))||pinnedChats.some(row=>threadTurn(row.thread,states[row.projectId??''],judged[row.thread.id]).group==='Your turn'))} label={t('navigation.pinned')} count={pinnedProjects.length+pinnedChats.length} open={sectionOpen('pinned')} onToggle={()=>toggleSection('pinned')}/>
                 {sectionOpen('pinned')&&<><PinnedList entries={orderedPins} onReorder={next=>savePinOrder(mergePinOrder(pinOrder,pinnedKeys,next))}/>{pageControl('pinned',pinnedChats.length)}</>}</section>}
-              <section className="wp-sec wp-projects"><SectionHeader label={t('navigation.projects')} count={activeProjects.length} open={sectionOpen('projects')} onToggle={()=>toggleSection('projects')} action={{label:t('navigation.newProject'),onClick:()=>nav.route('new',onNavigate)}}/>
+              <section className="wp-sec wp-projects"><SectionHeader needsOwner={!sectionOpen('projects')&&projects.some(project=>ownerProjects.has(project.id))} label={t('navigation.projects')} count={activeProjects.length} open={sectionOpen('projects')} onToggle={()=>toggleSection('projects')} action={{label:t('navigation.newProject'),onClick:()=>nav.route('new',onNavigate)}}/>
               {sectionOpen('projects')&&<>
               {!roster.data?(!roster.error&&<ListSkeleton label="Loading projects"/>):projects.length === 0 && <p className="wp-note">{t('navigation.noProjects')}</p>}
               {shown.map((project) => <ProjectRow key={project.id} {...projectProps(project)}/>)}
               {shown.length < projects.length || (expanded && visible.size < projects.length) ? (
-                <ToggleRow label={expanded?t('navigation.showLess'):SHOW_MORE} count={expanded?undefined:projects.length-shown.length} expanded={expanded} ariaLabel={`${expanded?t('navigation.showLess'):SHOW_MORE} projects`} onClick={() => setExpanded(!expanded)}/>
+                <ToggleRow needsOwner={!expanded&&projects.some(project=>!visible.has(project.id)&&ownerProjects.has(project.id))} label={expanded?t('navigation.showLess'):'Show more projects'} count={expanded?undefined:projects.length-shown.length} expanded={expanded} ariaLabel={`${expanded?t('navigation.showLess'):SHOW_MORE} projects`} onClick={() => setExpanded(!expanded)}/>
               ) : null}
               <ShellNotice error={archiveError}/>
               {archivedProjectRows}
               </>}
               </section>
-              <section className="wp-sec wp-roots"><SectionHeader label={t('navigation.chats')} count={candidates.length} open={sectionOpen('chats')} onToggle={()=>toggleSection('chats')} action={{label:t('navigation.newChat'),onClick:()=>nav.newChat(onNavigate)}}/>
+              <section className="wp-sec wp-roots"><SectionHeader label={t('navigation.chats')} count={candidates.length} open={sectionOpen('chats')} onToggle={()=>toggleSection('chats')}/>
                 {sectionOpen('chats')&&<>
-                {(!roster.data&&!roster.error)||((chats.checking&&!roster.error)||list.status==='loading')&&candidates.length===0?<ListSkeleton label="Loading chats"/>:list.status==='error'?<ReadError details={list.error ?? 'The host sidebar returned status=error without an error cause.'} retry={()=>window.location.reload()}/>:CHAT_GROUPS.flatMap(([key,label])=>{
+                {list.status==='error'&&!list.refresh&&<ReadError details={list.error ?? 'The host sidebar returned status=error without an error cause.'} retry={()=>window.location.reload()}/>}
+                {(!roster.data&&!roster.error)||((chats.checking&&!roster.error)||list.status==='loading')&&candidates.length===0?<ListSkeleton label="Loading chats"/>:CHAT_GROUPS.flatMap(([key,label])=>{
                   const group=(()=>{
                   const rows=boundedChatRows(grouped[key],chatPages[key]??0,rootId);
                   if(grouped[key].length===0)return null;
@@ -406,7 +433,7 @@ export function ProjectsSidebar({ activeThreadId,activeProjectId,onNavigate }: {
                   return key==='week'?[resolvedGroup,group]:[group];
                 })}
                 {<div className="wp-chat-group" data-group="archived"><ToggleRow label={t('navigation.archived')} count={list.archived?.status==='ready'&&!list.archived.hasNextPage?archivedChats.length:'…'} expanded={showArchived} ariaLabel={`${t('navigation.archived')}, ${list.archived?.status==='ready'&&!list.archived.hasNextPage?archivedChats.length:'…'}`} onClick={()=>setShowArchived(!showArchived)}/>
-                  {showArchived&&(list.archived?.status==='loading'?<p className="wp-note" role="status">{t('navigation.archivedChatsLoading')}</p>:list.archived?.status==='error'||list.archived?.isFetchNextPageError?<button className="wp-row wp-show-more" onClick={()=>void list.archived?.fetchNextPage()}>{t('navigation.archivedChatsError')}</button>:<ArchivedChats activeThreadId={rootId} rows={archivedChats} onOpen={id=>native.plain(id,false,onNavigate)} refresh={()=>void roster.refresh()}/> )}</div>}
+                  {showArchived&&(list.archived?.status==='loading'?<p className="wp-note" role="status">{t('navigation.archivedChatsLoading')}</p>:list.archived?.status==='error'||list.archived?.isFetchNextPageError?<button className="wp-row wp-show-more" onClick={()=>void list.archived?.fetchNextPage()}>{t('navigation.archivedChatsError')}</button>:<ArchivedChats canUnarchive={list.canUnarchive} activeThreadId={rootId} rows={archivedChats} onOpen={id=>native.plain(id,false,onNavigate)} refresh={()=>void roster.refresh()}/> )}</div>}
                 </>}
                 </section>
       </div>

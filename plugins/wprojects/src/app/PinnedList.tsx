@@ -1,14 +1,14 @@
 import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type PointerEvent, type ReactNode } from 'react';
 import { flushSync } from 'react-dom';
-import { GripVertical } from 'lucide-react';
 
 export type PinEntry = { key: string; label: string; node: ReactNode };
 
-/** Movement before a press on the handle becomes a drag, in CSS pixels. */
+/** Movement before a press on the row becomes a mouse or pen drag, in CSS pixels. */
 const DRAG_THRESHOLD = 5;
-const REORDER_HINT = 'Drag to reorder, or Alt+Up/Down';
-/** Width of the handle gutter left of a row; a release there still belongs to the list. */
-export const HANDLE_GUTTER = 16;
+/** A finger must hold still this long before it can drag; a shorter hold stays a tap or a scroll. */
+const TOUCH_LONG_PRESS_MS = 350;
+/** Finger movement that cancels the long press and hands the gesture to the sidebar scroller. */
+const TOUCH_SCROLL_SLOP = 8;
 
 /** Where the dragged row lands among the other rows: how many of their midpoints lie above `y`. */
 export function insertionIndex(mids: readonly number[], y: number): number {
@@ -41,11 +41,14 @@ type Session = {
   /** The insertion index the slot shows; the drop saves exactly this one. */
   index: number;
   frame: number;
+  /** Touch sessions wait for a long press; mouse and pen sessions start at DRAG_THRESHOLD. */
+  touch: boolean;
+  timer: number;
   restoreFocus: HTMLElement | null;
   detach: () => void;
 };
 
-/** Pinned rows, reordered with the handle (pointer) or Alt+Up/Down (keyboard). */
+/** Pinned rows, reordered by dragging the row itself (pointer) or with Alt+Up/Down (keyboard). */
 export function PinnedList({ entries, onReorder }: { entries: readonly PinEntry[]; onReorder: (keys: string[]) => void }) {
   const list = useRef<HTMLDivElement>(null);
   const plate = useRef<HTMLDivElement>(null);
@@ -72,6 +75,7 @@ export function PinnedList({ entries, onReorder }: { entries: readonly PinEntry[
     const s = session.current;
     if (!s) return;
     session.current = null;
+    if (s.timer) clearTimeout(s.timer);
     s.detach();
     if (s.frame) cancelAnimationFrame(s.frame);
     try { list.current?.releasePointerCapture?.(s.pointerId); } catch { /* Not captured. */ }
@@ -110,7 +114,9 @@ export function PinnedList({ entries, onReorder }: { entries: readonly PinEntry[
   };
 
   const activate = (s: Session) => {
-    const container = list.current, source = rowOf(s.key), layer = plate.current, row = source?.lastElementChild;
+    const container = list.current, source = rowOf(s.key), layer = plate.current;
+    // The visible row, not the wrapper or the notices and dialogs a project row can also render.
+    const row = source?.querySelector<HTMLElement>(':scope > .wp-row, :scope > .wp-project-row > .wp-row') ?? source?.lastElementChild;
     if (!container || !source || !layer || !row) return false;
     const box = container.getBoundingClientRect();
     const rect = source.getBoundingClientRect();
@@ -144,43 +150,67 @@ export function PinnedList({ entries, onReorder }: { entries: readonly PinEntry[
     return true;
   };
 
-  const start = (key: string, event: PointerEvent<HTMLButtonElement>) => {
+  const start = (key: string, event: PointerEvent<HTMLElement>) => {
     if (event.button !== 0 || !event.isPrimary || session.current) return;
-    event.preventDefault(); // No focus jump and no text selection from the press.
+    // A control inside the row (menu, action button) owns the press and its click.
+    if ((event.target as Element | null)?.closest('[data-pin-no-drag]')) return;
     const s: Session = {
       pointerId: event.pointerId, key, keys,
       startX: event.clientX, startY: event.clientY, x: event.clientX, y: event.clientY,
       active: false, offsetX: 0, offsetY: 0, originX: 0, originY: 0, height: 0,
-      mids: [], index: -1, frame: 0, restoreFocus: null, detach: () => {},
+      mids: [], index: -1, frame: 0, touch: event.pointerType === 'touch', timer: 0, restoreFocus: null, detach: () => {},
     };
+    // A touch press stays a tap or a scroll until the long press fires, so do not preventDefault here.
+    if (s.touch) {
+      s.timer = window.setTimeout(() => {
+        s.timer = 0;
+        if (session.current === s && !activate(s)) finish(false);
+      }, TOUCH_LONG_PRESS_MS);
+    }
     const move = (e: globalThis.PointerEvent) => {
       if (e.pointerId !== s.pointerId || session.current !== s) return;
       s.x = e.clientX; s.y = e.clientY;
       if (s.active) { schedule(s); return; }
-      if (Math.hypot(s.x - s.startX, s.y - s.startY) < DRAG_THRESHOLD) return;
+      const distance = Math.hypot(s.x - s.startX, s.y - s.startY);
+      if (s.touch) {
+        if (distance > TOUCH_SCROLL_SLOP) { if (s.timer) clearTimeout(s.timer); s.timer = 0; finish(false); }
+        return;
+      }
+      if (distance < DRAG_THRESHOLD) return;
       if (!activate(s)) finish(false);
     };
     const up = (e: globalThis.PointerEvent) => {
       if (e.pointerId !== s.pointerId) return;
+      if (s.timer) clearTimeout(s.timer);
+      s.timer = 0;
       const box = list.current?.getBoundingClientRect();
-      // The handle sits in the gutter left of the list box, so the press itself starts outside it.
-      const inside = !!box && e.clientX >= box.left - HANDLE_GUTTER && e.clientX <= box.right && e.clientY >= box.top && e.clientY <= box.bottom;
+      // The press starts on the row inside the list, so its own bounds are the whole drop area.
+      const inside = !!box && e.clientX >= box.left && e.clientX <= box.right && e.clientY >= box.top && e.clientY <= box.bottom;
       finish(s.active && inside);
     };
     const cancel = (e: globalThis.PointerEvent) => { if (e.pointerId === s.pointerId) finish(false); };
     const escape = (e: globalThis.KeyboardEvent) => { if (e.key !== 'Escape') return; if (s.active) { e.preventDefault(); e.stopPropagation(); } finish(false); };
     const scroll = () => { if (s.active) schedule(s); };
+    // A touch drag that outlived the long press keeps the finger for the row instead of scrolling.
+    const hold = (e: TouchEvent) => { if (s.active) e.preventDefault(); };
+    const menu = (e: Event) => { if (s.active) e.preventDefault(); };
     window.addEventListener('pointermove', move);
     window.addEventListener('pointerup', up);
     window.addEventListener('pointercancel', cancel);
     window.addEventListener('keydown', escape, true);
     window.addEventListener('scroll', scroll, { capture: true, passive: true });
+    if (s.touch) {
+      window.addEventListener('touchmove', hold, { passive: false });
+      window.addEventListener('contextmenu', menu);
+    }
     s.detach = () => {
       window.removeEventListener('pointermove', move);
       window.removeEventListener('pointerup', up);
       window.removeEventListener('pointercancel', cancel);
       window.removeEventListener('keydown', escape, true);
       window.removeEventListener('scroll', scroll, { capture: true });
+      window.removeEventListener('touchmove', hold);
+      window.removeEventListener('contextmenu', menu);
     };
     session.current = s;
   };
@@ -190,7 +220,7 @@ export function PinnedList({ entries, onReorder }: { entries: readonly PinEntry[
   useEffect(() => () => {
     const s = session.current;
     session.current = null;
-    if (s) { s.detach(); if (s.frame) cancelAnimationFrame(s.frame); }
+    if (s) { if (s.timer) clearTimeout(s.timer); s.detach(); if (s.frame) cancelAnimationFrame(s.frame); }
   }, []);
 
   const nudge = (key: string, event: KeyboardEvent<HTMLDivElement>) => {
@@ -213,8 +243,7 @@ export function PinnedList({ entries, onReorder }: { entries: readonly PinEntry[
   for (const entry of entries) {
     // Rows keep their DOM order; only the slot moves, so nothing under the pointer reflows twice.
     if (preview && rest[preview.index] === entry.key) rows.push(slot);
-    rows.push(<div key={entry.key} data-pin-key={entry.key} className={`wp-pin${preview?.key === entry.key ? ' wp-pin-source' : ''}`} onKeyDown={event => nudge(entry.key, event)}>
-      <button type="button" className="wp-pin-handle" aria-label={`Reorder ${entry.label}`} title={REORDER_HINT} onPointerDown={event => start(entry.key, event)}><GripVertical size={12} strokeWidth={2} aria-hidden="true"/></button>
+    rows.push(<div key={entry.key} data-pin-key={entry.key} className={`wp-pin${preview?.key === entry.key ? ' wp-pin-source' : ''}`} onKeyDown={event => nudge(entry.key, event)} onPointerDown={event => start(entry.key, event)}>
       {entry.node}
     </div>);
   }

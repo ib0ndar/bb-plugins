@@ -4,6 +4,7 @@ import {afterEach,describe,expect,it,vi} from 'vitest';
 import {act,cleanup,fireEvent,render,screen,within} from '@testing-library/react';
 import type {ReactNode} from 'react';
 import {ThreadCards} from './ThreadCards';
+import {Overview} from './Overview';
 import {makeAdapter,makeThread,makeWorld,withAdapter} from './test-utils';
 import {uiStore} from './store';
 import type {PlanStepStatus,ThreadPlanView} from './thread-plans';
@@ -229,5 +230,52 @@ describe('Resolve landed',()=>{
   await act(async()=>{fireEvent.click(screen.getByTestId('resolve-landed'));});
   expect(resolve.mock.calls.map(c=>c[0])).toEqual(['a','b']);
   expect(screen.queryByTestId('resolve-landed-error')).toBeNull();
+ });
+});
+
+describe('git on the current Overview',()=>{
+ function overview(){
+  const roots=['a','b','c','d','e','f'].map(id=>root(id,{parentId:null,...(id==='e'?{environmentId:null}:{})}));
+  const child=root('child',{parentId:'coord'});
+  const world=makeWorld({threads:[...roots,child,root('archived',{archivedAt:1}),root('helper',{parentId:'a'})]});
+  const {adapter,calls}=makeAdapter(world);
+  const requested:string[][]=[],labels:Record<string,string|undefined>={};
+  let git:Record<string,GitFacts>={'env-a':CLEAN,'env-b':facts({},{state:'merged'}),'env-c':BRANCH,
+   'env-d':{known:false,pr:pr()},'env-f':CLEAN,'env-child':CLEAN};
+  adapter.useGitFacts=ids=>{requested.push([...ids]);return git;};
+  adapter.ThreadRowMenu=({threadId,resolveLabel,children})=>{labels[threadId]=resolveLabel;return <>{children}</>;};
+  adapter.useJudgedEndings=()=>({status:'ready',data:Object.fromEntries(roots.map(({id})=>[id,{kind:'finished',messageAt:ago,attentionAt:ago,...(id==='f'?{}:{completedPlan:{runId:id,messageId:'end',messageRevision:4,planRevision:3,steps:['Verify '+id]}})}]))});
+  adapter.useThreadPlans=ids=>({status:'ready',requestedThreadIds:ids,loadedThreadIds:ids,errors:{},refresh:async()=>{},
+   plans:Object.fromEntries(ids.map(id=>[id,plan(id,id==='helper'?['completed']:[])]))});
+  const content=()=>withAdapter(adapter,<Overview coordinatorId="coord"/>);
+  const view=render(content());
+  return {calls,requested,labels,rerender:(next=git)=>{git=next;view.rerender(content());}};
+ }
+ it('reads only open displayed roots, uses current git icons in Details, and words manual resolution independently',()=>{
+  const view=overview();
+  expect(view.requested.filter(ids=>ids.length).at(-1)?.sort()).toEqual(['env-a','env-b','env-c','env-child','env-d','env-f']);
+  expect(icon('A')).toBeNull();
+  expect(icon('B')!.dataset.shape).toBe('merged');
+  expect(icon('C')?.closest('details')).not.toBeNull();
+  expect(view.labels).toMatchObject({b:undefined,c:'Resolve anyway',d:'Resolve anyway'});
+  fireEvent.click(within(card('C')).getByText('Details'));
+  fireEvent.click(toggle('C'));
+  expect(within(card('C')).getByTestId('landing-track').textContent).toContain('Branch · 2 commits, no PR');
+ });
+ it('rechecks native git evidence between writes and skips unknown, unlanded, and unjudged rows',async()=>{
+  const view=overview();
+  const section=screen.getByRole('region',{name:'Finished'});
+  const heading=within(section).getByRole('button',{name:'Finished'});
+  const bulk=()=>within(section).queryByRole('button',{name:'Resolve landed'});
+  fireEvent.click(heading);
+  expect(bulk()).toBeNull();
+  fireEvent.click(heading);
+  let finish!:()=>void;
+  view.calls.setResolved.mockImplementationOnce(()=>new Promise(resolve=>{finish=()=>resolve(undefined);}));
+  fireEvent.click(bulk()!);
+  expect(view.calls.setResolved).toHaveBeenCalledWith('a',true,'proj');
+  view.rerender({'env-a':CLEAN,'env-b':BRANCH,'env-c':BRANCH,'env-d':{known:false,pr:pr()},'env-f':CLEAN,'env-child':CLEAN});
+  await act(async()=>finish());
+  expect(view.calls.setResolved.mock.calls).toEqual([['a',true,'proj'],['e',true,'proj']]);
  });
 });

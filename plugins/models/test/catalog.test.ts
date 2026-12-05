@@ -109,7 +109,7 @@ describe("status codes", () => {
     [
       "permission-unsupported",
       {
-        providerId: "acp-kira",
+        providerId: "acp-assistant",
         model: "custom:mwapi:claude-sonnet-5-5",
         effort: { min: "low", default: "medium", max: "high" },
         permissionMode: "auto",
@@ -177,7 +177,7 @@ describe("status codes", () => {
     const s = statusOf([
       card("a"),
       card("pool", {
-        providerId: "acp-kira",
+        providerId: "acp-assistant",
         model: "custom:bb-pool:claude-sonnet-5-5",
         permissionMode: "full",
         effort: { min: "low", default: "high", max: "max" },
@@ -248,7 +248,7 @@ describe("resolve", () => {
 
   it("effort by discovery state: undiscovered efforts pass unless off the provider ladder", () => {
     const pool = card("pool", {
-      providerId: "acp-kira",
+      providerId: "acp-assistant",
       model: "custom:bb-pool:claude-sonnet-5-5",
       permissionMode: "full",
       effort: { min: "low", default: "medium", max: "high" },

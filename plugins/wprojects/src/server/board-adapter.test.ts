@@ -3,10 +3,15 @@ import {createFakePluginHost,makeThreadResponse} from '@get-bb/plugin-sdk/testin
 import {mkdtemp,mkdir,writeFile,readFile,rm} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
-import {bindBoardDelivery,createServerAdapter,serverRuntime} from '../bb-adapter-server';
+import {attentionRuntime,bindBoardDelivery,continuationSender,createServerAdapter,serverRuntime} from '../bb-adapter-server';
 import {BoardDelivery} from './board-attach';
 import type {BrainStore} from './brain';
 import {deliveryDescriptor,descriptorPart,isDescriptorPart} from './delivery-descriptor';
+import {admissionRefusal} from './attention/admission';
+import {createSdkHost} from './attention/host';
+import {createAttention} from './attention/watcher';
+import {PAUSED_KEY, RECORD_PREFIX, readRecord, writePaused, type Kv} from './attention/store';
+import stockOwnerReply from './attention/fixtures/stock-owner-reply.json';
 const cleanup:(()=>Promise<unknown>)[]=[];
 afterEach(async()=>{for(const job of cleanup.splice(0).reverse())await job();});
 const seed=JSON.stringify({schema:'wprojects.restart/1',handoff:{path:'/brain/handoff/test.md',sha256:'a'.repeat(64),bytes:1}});
@@ -69,6 +74,116 @@ it('an SDK error closes its stage without logging the error body or changing del
   expect(JSON.stringify(log.mock.calls)).not.toMatch(/PRIVATE/);
   expect(rows).toContainEqual(expect.objectContaining({stage:'sdk-send',phase:'end',status:'error'}));
   expect(JSON.stringify(rows)).not.toMatch(/PRIVATE/);
+});
+it('rechecks the continuation after board preparation, catching an owner reply received in the meantime',async()=>{
+  const f=await fixture(),prepare=f.board.prepare.bind(f.board);
+  let entered!:()=>void,release!:()=>void;
+  const preparing=new Promise<void>(resolve=>{entered=resolve;});
+  const waiting=new Promise<void>(resolve=>{release=resolve;});
+  vi.spyOn(f.board,'prepare').mockImplementation(async id=>{
+    entered();
+    await waiting;
+    return prepare(id);
+  });
+  f.events.push(...stockOwnerReply.filter(row=>row.seq<37));
+  const host=createSdkHost({
+    threads:attentionRuntime(f.bb), send:continuationSender(f.bb),
+    kv:{get:key=>f.a.kvGet(key),set:(key,value)=>f.a.kvSet(key,value),delete:key=>f.a.kvDelete(key),list:prefix=>f.a.kvList(prefix??'')},
+    settings:{get:async()=>({enabled:true})}, ownPluginId:'wprojects',log(){},
+  });
+  const nudge={...(await host.observe('coord'))!,state:'pending'} as const;
+  expect(nudge).toMatchObject({status:'idle',ownerReplied:false,excluded:null});
+  const pending=host.send({
+    threadId:'coord',text:'please continue',deliveryId:'attention:coord:ending',
+    revoked:()=>null,
+    admit:async()=>admissionRefusal({
+      nudge,cursor:await host.observe('coord'),attempt:{threadId:'coord',status:'idle',attempt:'start-turn'},
+      enabled:true,paused:false,
+    }),
+  });
+  await preparing;
+  f.events.push(stockOwnerReply.find(row=>row.seq===37)!);
+  release();
+  await expect(pending).resolves.toEqual({sent:false,gate:'owner-replied',reason:'an owner reply was observed'});
+  expect(f.services).toHaveLength(0);
+});
+it.each([
+  ['engine disposed during board preparation','service-closed'],
+  ['engine disposed after asynchronous admission','service-closed'],
+  ['global setting switched off after asynchronous admission','controls-changed'],
+  ['thread switched off during history','controls-changed'],
+  ['global setting switched off during history','controls-changed'],
+  ['global pause changed during history','controls-changed'],
+  ['owner submitted seq 37 during the pause read','owner-replied'],
+  ['explicit true during global disable','sent'],
+  ['override became unreadable','controls-unavailable'],
+  ['override is malformed','controls-unavailable'],
+  ['pause became unreadable','controls-unavailable'],
+  ['pause is malformed','controls-unavailable'],
+] as const)('does not call the SDK when %s',async(scenario,gate)=>{
+  const f=await fixture(),threadId='coord',recordKey=RECORD_PREFIX+threadId;
+  const threads=attentionRuntime(f.bb),listEvents=threads.listEvents,prepare=f.board.prepare.bind(f.board);
+  f.events.push(...stockOwnerReply.filter(row=>row.seq<37));
+  let unavailable:string|undefined,globalEnabled=true;
+  const kv:Kv={
+    get:<T,>(key:string)=>key===unavailable?Promise.reject(Error('KV unavailable')):f.a.kvGet<T>(key),
+    set:(key,value)=>f.a.kvSet(key,value),delete:key=>f.a.kvDelete(key),list:prefix=>f.a.kvList(prefix??''),
+  };
+  const host=createSdkHost({threads,send:continuationSender(f.bb),kv,settings:{get:async()=>({enabled:globalEnabled})},ownPluginId:'wprojects',log(){}});
+  let fire!:()=>void,entered!:()=>void,release!:()=>void;
+  const waiting=new Promise<void>(resolve=>{release=resolve;});
+  const enteredHold=new Promise<void>(resolve=>{entered=resolve;});
+  const sender=vi.spyOn(host,'send');
+  host.after=(_ms,run)=>{fire=run;return()=>{};};
+  const engine=createAttention({host,judge:()=>({id:'stub',async classify(){
+    return {model:'stub',latencyMs:1,usage:{inputTokens:null,outputTokens:null,cost:null},classification:'continue',confidence:1,questions:{}};
+  }})});
+  expect(await engine.observe((await host.observe(threadId))!)).toMatchObject({action:'nudge'});
+  if(scenario==='explicit true during global disable')await engine.setEnabled(threadId,true);
+  const duringHistory=scenario.endsWith('during history');
+  const afterAdmission=scenario.endsWith('after asynchronous admission');
+  if(scenario==='owner submitted seq 37 during the pause read'){
+    const read=host.paused.bind(host);
+    host.paused=async()=>{entered();await waiting;return read();};
+  } else if (duringHistory) threads.listEvents=async args=>{entered();await waiting;return listEvents(args);};
+  else if (afterAdmission || scenario==='explicit true during global disable') {
+    const log=vi.spyOn(f.bb.log,'info').mockImplementation(line=>{
+      if(!line.includes('"stage":"send-ready"')||!line.includes('"phase":"end"'))return;
+      if(scenario==='engine disposed after asynchronous admission')void engine.dispose();
+      else {globalEnabled=false;engine.settingsChanged();}
+    });
+    cleanup.push(async()=>{log.mockRestore();});
+  } else vi.spyOn(f.board,'prepare').mockImplementation(async id=>{entered();await waiting;return prepare(id);});
+  fire();
+  if(!afterAdmission && scenario!=='explicit true during global disable') {
+    await enteredHold;
+    if(scenario==='owner submitted seq 37 during the pause read')f.events.push(stockOwnerReply.find(row=>row.seq===37)!);
+    if(scenario==='engine disposed during board preparation') await engine.dispose();
+    if(scenario==='thread switched off during history') await engine.setEnabled(threadId,false);
+    if(scenario==='global setting switched off during history') {globalEnabled=false;engine.settingsChanged();}
+    if(scenario==='global pause changed during history') await writePaused(kv,true);
+    if(scenario==='override became unreadable') {
+      await kv.set(recordKey,{...await readRecord(kv,threadId),autoContinue:false});
+      unavailable=recordKey;
+    }
+    if(scenario==='pause became unreadable') unavailable=PAUSED_KEY;
+    if(scenario==='override is malformed') await kv.set(recordKey,null);
+    if(scenario==='pause is malformed') await kv.set(PAUSED_KEY,0);
+    release();
+  }
+  if(gate==='sent'){
+    await expect(sender.mock.results[0]!.value).resolves.toMatchObject({sent:true});
+    expect(f.services).toHaveLength(1);
+    return;
+  }
+  await expect(sender.mock.results[0]!.value).resolves.toMatchObject({sent:false,gate});
+  expect(f.services).toHaveLength(0);
+  if(scenario==='override is malformed') expect(await kv.get(recordKey)).toBeNull();
+  if(scenario==='override became unreadable') {
+    await new Promise<void>(resolve=>setImmediate(resolve));
+    unavailable=undefined;
+    expect(await readRecord(kv,threadId)).toMatchObject({lastState:'pending',autoContinue:false});
+  }
 });
 it('a broken diagnostic sink cannot refuse or repeat an accepted service send',async()=>{
   const f=await fixture(),log=vi.spyOn(f.bb.log,'info').mockImplementation(()=>{throw Error('logger unavailable');});

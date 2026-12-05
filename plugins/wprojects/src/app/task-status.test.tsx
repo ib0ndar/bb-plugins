@@ -83,7 +83,13 @@ it('keeps closed exempt and managed finished threads accessible',()=>{
 it('keeps a known task snapshot while Back revalidates server state',()=>{
  const world=makeWorld({threads:[fresh('thr_back',{status:'active',parentId:'coord_back'})],state:makeState({outcomes:{thr_back:outcome('working')}})});const {adapter}=makeAdapter(world);
  const content=()=>withAdapter(adapter,<Overview coordinatorId="coord_back"/>);const view=render(content());expect(screen.getByTestId('row')).toBeTruthy();view.unmount();
- world.state=null;world.stateStatus='loading';render(content());expect(screen.getByTestId('row')).toBeTruthy();expect(screen.queryByText('Last known tasks; refreshing…')).toBeNull();
+ const confirmed=world.state;
+ world.state=null;world.stateStatus='loading';const back=render(content());
+ const held=screen.getByTestId('row');
+ expect(screen.getByText('Last known tasks; refreshing…')).toBeTruthy();
+ world.state=confirmed;world.stateStatus='ready';back.rerender(content());
+ expect(screen.getByTestId('row')).toBe(held);
+ expect(screen.queryByText('Last known tasks; refreshing…')).toBeNull();
 });
 it('discards the saved snapshot when the authoritative project state is disabled',()=>{
  taskSnapshots.set('coord_disabledsnapshot',{outcomes:{thr_disabled:{since:1,taskManaged:true}},marks:{thr_disabled:false},lastResults:{}});

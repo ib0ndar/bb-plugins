@@ -45,7 +45,7 @@ const isNarrow = () =>
   typeof window !== "undefined" &&
   !!window.matchMedia?.("(max-width: 760px)").matches;
 
-/** Settings → Plugins → Models: the page of screens.md (owner pick A + Needs attention, `qst_4ksk3ei3sj`). Read-only in
+/** Settings → Plugins → Models: the page of screens.md (owner pick A + Needs attention). Read-only in
  * mirror mode; after cutover (S3) the owner edits here through RPC `edit`, guarded by the revision the page read. The
  * page is the owner's UI, so its own dialogs confirm; the CLI asks natively instead (design D2).
  * Opening and returning to the page read the cache only; Read fresh and Retry are the only fresh provider reads. */
