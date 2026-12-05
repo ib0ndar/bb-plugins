@@ -2,7 +2,13 @@
 
 Part of the architecture map: [entry and domain index](README.md#layout).
 
-## SDK contract and persistent reads
+## Stock 0.51
+
+The BB server adapter reads pending native interactions with `bb.sdk.threads.interactions.list`. `readOwnerQuestions` supplies the question and prompt views. The asking thread owns the native response.
+
+## Historical fork SDK contract and persistent reads
+
+The remaining sections describe the archived fork and its frozen lab fixtures.
 
 Build declarations use the reproducible fork SDK in [`vendor/`](vendor/README.md),
 including question observation/resolution v1 and subscription readiness. Host

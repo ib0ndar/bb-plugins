@@ -33,7 +33,7 @@ Packet for a restart or replacement: state, decisions, open helpers, open owner 
 
 ## Ask the owner natively
 
-One self-contained decision, 2–4 neutral options ("Accept"), recommended first with why, through the native tool: in bb, `AskUserQuestion` (Claude Code's own, bb's tool on other providers); elsewhere Codex `request_user_input` or MCP elicitation. It holds your turn until answered or timed out, so ask last, after every send, spawn and background start. Unanswered or no question tool: the result line names the open decision; hold the dependent part.
+For an owner decision, use the session's native question tool (the provider's own, or bb's `AskUserQuestion`) and follow the session's own question guidance. Keep the decision self-contained, recommended option first, and ask last, after starting independent work. If it closes unanswered, name the open decision in the result and hold the dependent work.
 
 ## Wait by scheduling
 

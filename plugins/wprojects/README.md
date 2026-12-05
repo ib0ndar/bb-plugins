@@ -297,11 +297,9 @@ roots, and closed helpers without proof or a readable plan, as presentation-only
 skipped, preserving failures and native plan DTOs.
 This proof is shared by app/server Tasks reads and is not saved in display snapshots.
 
-Coordination question discovery and navigation retain `question-attention-display.ts`
-and `direction-model.ts`; those diagnostics count owning threads and preserve
-native question navigation. Visible header/sidebar task counts instead use the
-canonical Board projection described under Task counts below. Core historical
-question discovery remains unchanged; see unapproved `visible-owner-questions`.
+Coordination question discovery reads pending native interactions through the
+BB adapter and counts each owning thread once. Visible header/sidebar task counts
+use the canonical Board projection described under Task counts below.
 
 CPU-heavy repository phases use `scripts/low-priority.sh`: scopes and labs share
 `app-bbchecks.slice` (CPUWeight=1), outside daily `bb.service`. Commands use
@@ -335,7 +333,7 @@ The entry retains cross-cutting rules above; the following domains locate archit
 
 | Domain | Contents |
 |---|---|
-| [Native questions, resolution and fixtures](architecture-native-questions.md) | SDK contract, persistent owner reads, resolution authority and isolated native-question fixtures |
+| [Native questions, resolution and fixtures](architecture-native-questions.md) | Stock pending-interaction reads and historical fork fixtures |
 | [Presentation and native host surfaces](architecture-presentation.md) | Presentation, native host surfaces, shared gate read failures and server-confirmed board families |
 | [Runtime module responsibilities](architecture-runtime-modules.md) | Runtime module responsibilities |
 | [Profiles, coordinator selection and role guidance](architecture-profiles-guidance.md) | Profiles, coordinator selection and role guidance |
