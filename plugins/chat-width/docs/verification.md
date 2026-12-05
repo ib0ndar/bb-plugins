@@ -2,13 +2,13 @@
 
 ## Automated checks
 
-The release candidate passes TypeScript, 12 state/layout/SDK lifecycle tests, the public-SDK import scanner, and `bb plugin build` with BB 0.47.1 / SDK 0.6.79. CI runs the same checks. A clean source copy also builds with only production dependencies installed (`npm ci --omit=dev --omit=optional --ignore-scripts` followed by `bb plugin build`).
+The thread-action implementation is checked with `npm test`, `npx tsc --noEmit`, `npm run check:sdk`, and `npm run build` against SDK 0.6.227. The app tests exercise the registered action and tab, all modes, independent preset edits, the guard for unsupported split layouts, and layout attachment and cleanup without opening the tab.
 
-Tests cover malformed storage, independent presets, bounded numeric values, local-storage fallback, pane isolation, scroll-history column detection, cleanup and ambient-listener lifetime. Independent mounted-SDK probes also checked responsive overlay switching and supported-to-unsupported navigation.
+State and layout tests also cover malformed storage, bounded numeric values, local-storage fallback, pane isolation, scroll-history column detection, cleanup and ambient-listener lifetime.
 
-## Live BB checks
+## Historical live checks
 
-Observed in Chromium on 2026-10-26:
+Observed with the former popover/drawer in Chromium on 2026-10-26:
 
 - Fresh install keeps native layout; selecting a mode updates both message and input widths.
 - Independent preset values survive switching and reload.
@@ -21,6 +21,4 @@ Observed in Chromium on 2026-10-26:
 
 One initial automated compact-to-desktop sequence appeared to need a reload. A later state readback found that the menu was already expanded and the next click closed it; independent SDK transition probes passed. This is retained as an unclassified observation, not a confirmed runtime defect. Report it if it recurs in ordinary use.
 
-## Scope
-
-Tested target: BB 0.47.1, SDK 0.6.79, Chromium. Other browser/desktop clients and custom themes are not claimed as verified. Internal layout selectors can change between BB versions.
+The historical live target was BB 0.47.1 / SDK 0.6.79. The current thread-action tab has not been tested in a live BB install. Internal layout selectors can change between BB versions.

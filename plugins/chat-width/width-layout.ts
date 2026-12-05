@@ -11,11 +11,38 @@ const ROW = "[data-timeline-row-id]";
 const ACTIVE = "data-chat-width-active";
 const PROPERTY = "--chat-width-max";
 const bindings = new Set<() => void>();
+type AppliedWidth = number | "fill" | null;
+const viewportWidths = new Map<HTMLElement,number>();
+const viewportListeners = new Set<()=>void>();
 
-export function bindPane(trigger: HTMLElement, onMeasure?: (width: number) => void) {
-  const pane = trigger.closest<HTMLElement>(PANE);
-  if (!pane || pane.querySelectorAll(THREAD).length !== 1) return null;
-  const thread = pane.querySelector<HTMLElement>(THREAD)!;
+export function subscribeThreadViewports(listener:()=>void) {
+  viewportListeners.add(listener);
+  return ()=>{viewportListeners.delete(listener);};
+}
+
+export function getThreadViewportWidth(paneId:string|null|undefined) {
+  if(paneId===null)return null;
+  if(paneId===undefined)return viewportWidths.size===1?viewportWidths.values().next().value??null:null;
+  for(const [pane,width] of viewportWidths) {
+    if(pane.getAttribute("data-split-pane-id")===paneId)return width;
+  }
+  return null;
+}
+
+function setViewportWidth(pane:HTMLElement,width:number|null) {
+  if(width===null) {
+    if(!viewportWidths.delete(pane))return;
+  } else {
+    if(viewportWidths.get(pane)===width)return;
+    viewportWidths.set(pane,width);
+  }
+  for(const listener of viewportListeners)listener();
+}
+
+function findLayout(pane: HTMLElement) {
+  const threads = pane.querySelectorAll<HTMLElement>(THREAD);
+  if (threads.length !== 1 || threads[0].closest(PANE) !== pane) return null;
+  const thread = threads[0];
   const timelines = thread.querySelectorAll<HTMLElement>(TIMELINE);
   const column = timelines.length===1 ? timelines[0].closest<HTMLElement>(CENTERED_COLUMN) : null;
   const composers = Array.from(thread.querySelectorAll<HTMLElement>(COMPOSER))
@@ -24,7 +51,19 @@ export function bindPane(trigger: HTMLElement, onMeasure?: (width: number) => vo
   if (!column || !thread.contains(column) || composers.length!==1 || viewports.length!==1) return null;
   const viewport=viewports[0];
   if(!viewport.contains(column) || !viewport.contains(composers[0]))return null;
-  const columns=[column,composers[0]];
+  return {pane,thread,viewport,column,composer:composers[0]};
+}
+
+type Layout = NonNullable<ReturnType<typeof findLayout>>;
+
+export function bindPane(trigger: HTMLElement, onMeasure?: (width: number) => void) {
+  const pane=trigger.closest<HTMLElement>(PANE);
+  const layout=pane && findLayout(pane);
+  return layout ? bindLayout(layout,onMeasure) : null;
+}
+
+function bindLayout({pane,thread,viewport,column,composer}:Layout,onMeasure?:(width:number)=>void) {
+  const columns=[column,composer];
   const marks=columns.map(element=>({element,value:element.getAttribute(COLUMN_MARK)}));
   const original={value:pane.style.getPropertyValue(PROPERTY),priority:pane.style.getPropertyPriority(PROPERTY),active:pane.getAttribute(ACTIVE)};
   let disposed=false, frame=0;
@@ -53,7 +92,7 @@ export function bindPane(trigger: HTMLElement, onMeasure?: (width: number) => vo
   };
   bindings.add(dispose);measure();
   return {
-    apply(width: number | "fill" | null) {
+    apply(width: AppliedWidth) {
       if(disposed)return;
       cancelFrame();
       const top=viewport.getBoundingClientRect().top;
@@ -105,3 +144,54 @@ export function watchPane(trigger:HTMLElement,onBinding:(binding:PaneBinding|nul
   return dispose;
 }
 export function disposeLayouts() {for(const dispose of [...bindings])dispose();}
+
+export function watchThreadLayouts(initialWidth:AppliedWidth) {
+  const panes=new Map<HTMLElement,{layout:Layout;binding:PaneBinding}>();
+  let width=initialWidth;
+  const detach=(pane:HTMLElement,binding:PaneBinding)=>{
+    binding.dispose();
+    panes.delete(pane);
+    setViewportWidth(pane,null);
+  };
+  const sync=()=>{
+    const visible=new Set(Array.from(document.querySelectorAll<HTMLElement>(PANE)));
+    for(const [pane,{binding}] of panes) {
+      if(!visible.has(pane))detach(pane,binding);
+    }
+    for(const pane of visible) {
+      const layout=findLayout(pane);
+      const current=panes.get(pane);
+      if(current) {
+        const previous=current.layout;
+        if(layout && layout.thread===previous.thread && layout.viewport===previous.viewport
+          && layout.column===previous.column && layout.composer===previous.composer) continue;
+        detach(pane,current.binding);
+      }
+      if(layout) {
+        const binding=bindLayout(layout,available=>setViewportWidth(pane,available));
+        binding.apply(width);
+        panes.set(pane,{layout,binding});
+      }
+    }
+  };
+  // Virtual row churn does not change the identity of a conversation layout.
+  const structure=[PANE,THREAD,VIEWPORT,TIMELINE,COMPOSER,PRIMARY].join(",");
+  const touchesLayout=(node:Node)=>node instanceof Element && (node.matches(structure)||node.querySelector(structure));
+  const observer=new MutationObserver(records=>{
+    if(records.some(record=>Array.from(record.addedNodes).some(touchesLayout)
+      || Array.from(record.removedNodes).some(touchesLayout))) sync();
+  });
+  observer.observe(document.body,{childList:true,subtree:true});
+  sync();
+  return {
+    apply(next:AppliedWidth) {
+      if(width===next)return;
+      width=next;
+      for(const {binding} of panes.values()) binding.apply(width);
+    },
+    dispose() {
+      observer.disconnect();
+      for(const [pane,{binding}] of panes)detach(pane,binding);
+    },
+  };
+}

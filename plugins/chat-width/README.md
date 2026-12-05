@@ -4,17 +4,15 @@ Choose your chat width. Save two presets or fill the pane.
 
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
-![Chat Width controls in BB](docs/screenshots/presets.jpg)
-
 ## Your width, one click away
 
 - **Reading / Wide** — two independent presets, adjustable from 480 to 2000 px.
 - **Fill** — use the available pane width, including split views.
 - **Use bb default** — restore the original layout and keep your presets.
 
-Open the width icon in the conversation header. Choose a mode, then use the slider or pixel field to adjust a preset. Changes preview immediately and are remembered when you finish editing. Messages and the input box stay aligned.
+Choose **Chat width** in the conversation header to open its tab in the right panel. Choose a mode, then use the slider or pixel field to adjust a preset. Changes preview immediately and are remembered when you finish editing. Messages and the input box stay aligned.
 
-A narrower pane temporarily limits the visible width; your saved maximum stays intact. On compact screens, the controls open in a bottom drawer.
+A narrower pane temporarily limits the visible width; your saved maximum stays intact. In compact layouts, find **Chat width** in the thread menu. Closing the tab keeps the selected width.
 
 ### Fill the pane
 
@@ -22,7 +20,7 @@ A narrower pane temporarily limits the visible width; your saved maximum stays i
 
 ## Install
 
-Verified live on **BB 0.47.1**; newer versions are allowed but not verified live (the plugin reads internal layout selectors).
+Requires **Plugin SDK 0.6.227** or later. The plugin reads internal layout selectors and leaves unknown layouts unchanged.
 
 ```bash
 bb plugin install git:github.com/werserk/bb-plugins --plugin chat-width
@@ -44,7 +42,7 @@ bb plugin remove chat-width
 
 Preferences stay in this browser and synchronize across its same-origin tabs. They do not sync between devices. No account, API key or external service is required. The plugin makes no network requests and does not read or store message bodies.
 
-If browser storage is blocked, changes work for the session and the menu tells you they are not saved. Removing the plugin restores native layout but does not erase the browser's presets.
+If browser storage is blocked, changes work for the session and the panel tells you they are not saved. Removing the plugin restores native layout but does not erase the browser's presets.
 
 ## Compatibility
 
