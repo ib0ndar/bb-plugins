@@ -40,10 +40,10 @@
     "format": "prettier --write \"*.{ts,tsx,md,json}\" \"src/**/*.ts\" \"ui/**/*.{ts,tsx,css}\" \"test/*.{ts,tsx}\" \"scripts/**/*.mjs\" \"skills/**/*.md\""
   },
   "dependencies": {
+    "@get-bb/plugin-sdk": "0.6.157",
     "zod": "^4.6.5"
   },
   "devDependencies": {
-    "@get-bb/plugin-sdk": "0.6.157",
     "@testing-library/react": "^16.3.3",
     "@types/better-sqlite3": "^7.6.12",
     "@types/node": "^22.0.0",
