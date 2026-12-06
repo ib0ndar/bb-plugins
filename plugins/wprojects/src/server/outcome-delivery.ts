@@ -13,6 +13,7 @@ import type { OwnerActivity } from './owner-activity';
 import type { ServerAdapter } from '../types';
 import { inQuietHours, QUIET_REASON, type Rhythm, type RhythmPort, type SlotItem } from './rhythm';
 import { canonical, isProgress, Outcomes, OUTCOME_PREFIXES as P, outcomeKey, type HostOutcomeTurn, type OutcomeHostState, type OutcomeRecord, type Reminder, type ReaderDiagnostic } from './outcomes';
+import { AUTOMATIC_REPORT_PREFIX } from './work-outcome-view';
 
 /** What the coordinator reads of one record; a question also carries its consultation aliases. Version, project, parent, turn, request and provenance stay in KV (audit 3 #9). */
 export type EnvelopeRecord = Pick<OutcomeRecord, 'outcomeId' | 'threadId' | 'kind' | 'createdAt' | 'summary'> &
@@ -644,7 +645,7 @@ export class OutcomeDelivery {
             // Explicit reports and pauses may arrive while the idle facts are being read.
             const state = await this.outcomes.latestWorkOutcome(projectId, thread.id, host);
             if (state.latestWorkTurn !== reminder.turnId || state.running || state.outcome || state.reminder?.state !== 'ignored') return;
-            const text = "Automatic report from the thread's last message (unverified, not a checked result, may not be this turn's output): " + reminder.lastText;
+            const text = AUTOMATIC_REPORT_PREFIX + reminder.lastText;
             await this.outcomes.insert({ version: 1, projectId, threadId: thread.id, parentId,
                 turnId: reminder.turnId, outcomeId: outcomeKey(P.record, projectId, thread.id, reminder.turnId, 'final-message'),
                 kind: 'result', summary: text,

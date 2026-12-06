@@ -91,3 +91,31 @@ it('zero live demand fences retry/publication even before the deferred abort',as
  let demand=true,reject!:(e:unknown)=>void;const read=vi.fn(()=>new Promise<ReturnType<typeof initial>>((_r,j)=>reject=j));const p=new ResolvedPages(read,true,()=>demand);
  const pending=p.ensure();demand=false;reject(new ArchiveFailure('transport',new TypeError()));await pending;expect(read).toHaveBeenCalledTimes(1);expect(p.get().rows).toEqual([]);p.cancel();
 });
+// Daily 2026-12-06: after a restart or reload the plugin answers 503 plugin_not_running ("starting"), and a project can refuse
+// while its brain loads. Such a failure must heal by itself instead of leaving "Could not load resolved tasks." until an unrelated event.
+it.each(['transport','other','refusal'] as const)('a transient %s failure heals by itself with backoff while active',async category=>{
+ vi.useFakeTimers();
+ try{
+  const rows=initial();let failures=3;
+  const read=vi.fn(async(o:number,n:number)=>{if(failures>0){failures--;throw new ArchiveFailure(category,Error('plugin_not_running'));}return rows.slice(o,o+n);});
+  const p=new ResolvedPages(read);await p.ensure();
+  expect(p.get().error).toBe(true);const first=read.mock.calls.length;
+  await vi.advanceTimersByTimeAsync(500);expect(read).toHaveBeenCalledTimes(first);
+  await vi.advanceTimersByTimeAsync(30_000);
+  expect(p.get().error).toBe(false);expect(p.get().rows).toEqual(rows.slice(0,5));
+  const settled=read.mock.calls.length;await vi.advanceTimersByTimeAsync(120_000);expect(read).toHaveBeenCalledTimes(settled);
+ }finally{vi.useRealTimers();}
+});
+it('automatic recovery waits while parked, gives up on schema and stops on dispose',async()=>{
+ vi.useFakeTimers();
+ try{
+  const read=vi.fn<(...args:any[])=>Promise<ProjectThread[]>>().mockRejectedValue(new ArchiveFailure('other',Error('starting')));
+  const p=new ResolvedPages(read);await p.ensure();const calls=read.mock.calls.length;
+  p.setActive(false);await vi.advanceTimersByTimeAsync(120_000);expect(read).toHaveBeenCalledTimes(calls);
+  read.mockResolvedValue(initial().slice(0,5));p.setActive(true);await vi.advanceTimersByTimeAsync(0);expect(p.get().error).toBe(false);
+  const s=new ResolvedPages(vi.fn<(...args:any[])=>Promise<ProjectThread[]>>().mockRejectedValue(new ArchiveFailure('schema',Error())));await s.ensure();
+  await vi.advanceTimersByTimeAsync(120_000);expect(s.get().error).toBe(true);
+  const d=vi.fn<(...args:any[])=>Promise<ProjectThread[]>>().mockRejectedValue(new ArchiveFailure('other',Error()));const q=new ResolvedPages(d);await q.ensure();
+  const before=d.mock.calls.length;q.dispose();await vi.advanceTimersByTimeAsync(120_000);expect(d).toHaveBeenCalledTimes(before);
+ }finally{vi.useRealTimers();}
+});

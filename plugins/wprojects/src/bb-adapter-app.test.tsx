@@ -15,7 +15,7 @@ const sdk = vi.hoisted(() => ({
   rpcCall: vi.fn(),
   options: vi.fn(), metadata: vi.fn(), threadActions: vi.fn(()=>[] as any[]),
   sidebar: { status: "ready", threads: [] as any[] } as any, sidebarHook: vi.fn(),
-  context: {projectId:'proj_a',threadId:'thr_coord'} as any, client: {} as any, realtime: null as null | (()=>void),
+  errorToast: vi.fn(), context: {projectId:'proj_a',threadId:'thr_coord'} as any, client: {} as any, realtime: null as null | (()=>void),
 }));
 
 // Tests name experimental SDK APIs literally; the production adapter grep excludes test files.
@@ -32,6 +32,7 @@ vi.mock("@get-bb/plugin-sdk/app", async (importOriginal) => {
     experimental_ThreadActionsMenu: ({trigger}: any) => trigger({}),
     useRealtime: (_channel: unknown, callback: () => void) => { sdk.realtime = callback; useEffect(()=>{sdk.realtimeListeners.add(callback);return()=>{sdk.realtimeListeners.delete(callback);};},[callback]); },
     useRealtimeConnectionState: () => "connected",
+    experimental_showErrorToast: (options: unknown) => sdk.errorToast(options),
     experimental_useAppPanel: () => ({ toggleTab: sdk.toggleTab, openTab: (args: any) => args.tab.availability === "action" ? sdk.openActionTab(args) : sdk.openTab(args) }),
   };
 });
@@ -397,7 +398,6 @@ describe('batched native thread actions', () => {
   it('opens the coordinator tab and measures two header reads',async()=>{
     const view=renderHook(()=>useThreadsHeader('thr_root','proj_a'));
     await waitFor(()=>expect(view.result.current.visible).toBe(true));
-    expect(view.result.current.count).toBe(1);
     await waitFor(()=>expect(sdk.rpcCall.mock.calls.map(([method])=>method)).toEqual(['project']));
     sdk.openTab.mockClear(); sdk.toggleTab.mockClear();
     act(()=>view.result.current.open());act(()=>view.result.current.open());expect(sdk.openTab).toHaveBeenCalledTimes(2);expect(sdk.openTab).toHaveBeenLastCalledWith({tab:{id:'overview',context:{kind:'thread'},availability:'fixed'}}); expect(sdk.toggleTab).not.toHaveBeenCalled();
@@ -441,42 +441,6 @@ describe('batched native thread actions', () => {
       expect(focus).not.toHaveBeenCalled();
     } finally {focus.mockRestore();sdk.openTab.mockReturnValue(true);}
   });
-  it('keeps the actual aggregate failure and refreshes it without navigating',async()=>{
-    let reads=0;let fail=true;
-    sdk.rpcCall.mockImplementation(async(method:string)=>{
-      if(method==='project')return state;
-      if(method==='state'){reads++;if(fail)throw Error('Aggregate service timeout');return {enabled:true,projectId:'proj_a',agents:{needsYou:0,failed:0,working:0,ready:0,waiting:0,resolved:0}};}
-      return {gates:{},errors:[]};
-    });
-    const view=renderHook(()=>useThreadsHeader('thr_root','proj_a'));
-    await waitFor(()=>expect(view.result.current.error).toBe('Aggregate service timeout'));
-    const before=reads;sdk.toThread.mockClear();fail=false;
-    await act(async()=>{view.result.current.retry();});
-    await waitFor(()=>expect(view.result.current.error).toBe(''));
-    expect(reads).toBeGreaterThan(before);expect(sdk.toThread).not.toHaveBeenCalled();
-  });
-  it('retains header aggregates on pending/error, clears definitive null and disabled reads',async()=>{
-    const facts={enabled:true,projectId:'proj_a',coordinatorThreadId:'thr_root',agents:{needsYou:2,working:3},running:{used:3,limit:4}};
-    sdk.rpcCall.mockImplementation(async(method:string)=>method==='project'?state:method==='state'?facts:{gates:{},errors:[]});
-    const view=renderHook(()=>useThreadsHeader('thr_root','proj_a'));
-    await waitFor(()=>expect(view.result.current.agents).toEqual(facts.agents));
-    act(()=>{projectFacts.begin('proj_a',new Promise(()=>{}),true);});
-    expect(view.result.current.agents).toEqual(facts.agents);
-    expect(view.result.current.running).toEqual(facts.running);
-    act(()=>{projectFacts.set('proj_a',{status:'error',state:facts as any,readError:'offline'});});
-    expect(view.result.current.agents).toEqual(facts.agents);expect(view.result.current.error).toBe('offline');
-    for(const next of [null,{enabled:false,projectId:'proj_a',next:'enable'}]){
-      act(()=>{projectFacts.set('proj_a',{status:'ready',state:next as any});});
-      expect(view.result.current.agents).toBeUndefined();
-      act(()=>{projectFacts.begin('proj_a',new Promise(()=>{}),true);});
-      expect(view.result.current.agents).toBeUndefined();
-    }
-  });
-  it('uses host pending-interaction rows for attention',async()=>{
-    sdk.rpcCall.mockImplementation(async (method:string) => method==='project' ? {...state,attentionCount:2} : {gates:{},errors:[]});
-    const view=renderHook(()=>useThreadsHeader('thr_root','proj_a'));
-    await waitFor(()=>expect(view.result.current.count).toBe(1));
-  });
   it.each([false,true])('guards child navigation; stale=%s',async stale=>{
     const focus=vi.spyOn(agentsFocus,'requestAgentsFocus');
     sdk.toThread.mockClear();sdk.openTab.mockClear();
@@ -484,7 +448,7 @@ describe('batched native thread actions', () => {
     const view=renderHook(()=>useThreadsHeader('thr_child','proj_a'));
     await waitFor(()=>expect(view.result.current.visible).toBe(true));
     act(()=>view.result.current.open());
-    if(stale){await waitFor(()=>expect(view.result.current.error).toBe('Could not open Project chat. Try again.'));expect(sdk.toThread).not.toHaveBeenCalled();expect(sdk.openTab).not.toHaveBeenCalled();expect(focus).not.toHaveBeenCalled();}
+    if(stale){await waitFor(()=>expect(sdk.errorToast).toHaveBeenCalledWith({error:undefined,fallbackMessage:'Could not open Project chat. Try again.'}));expect(sdk.toThread).not.toHaveBeenCalled();expect(sdk.openTab).not.toHaveBeenCalled();expect(focus).not.toHaveBeenCalled();}
     else {await waitFor(()=>expect(sdk.toThread).toHaveBeenCalledWith('thr_root',{split:false}));expect(sdk.openTab).not.toHaveBeenCalled();expect(focus).not.toHaveBeenCalled();}
     focus.mockRestore();
   });

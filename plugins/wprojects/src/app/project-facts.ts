@@ -79,15 +79,3 @@ export function createProjectFacts(){
  }};
 }
 export const projectFacts=createProjectFacts();
-
-/** Describes retained display counts without changing request status or action authority. */
-export function aggregateStatusLabel(snapshot:Snapshot):string {
- if(!snapshot.state?.enabled||!snapshot.state.agents)return t('pulse.unavailable');
- return snapshot.status==='error'?t('pulse.stale'):snapshot.displayFreshness==='disconnected'?t('pulse.disconnected'):snapshot.status==='loading'||snapshot.displayFreshness==='recovering'?t('pulse.updating'):'';
-}
-
-/** Visible, touch-readable qualifier for the retained aggregate; detailed copy stays in titles/labels. */
-export function aggregateStatusBadge(snapshot:Snapshot):string {
- if(!snapshot.state?.enabled||!snapshot.state.agents)return '';
- return snapshot.status==='error'||snapshot.displayFreshness==='disconnected'?t('pulse.lastKnown'):snapshot.status==='loading'||snapshot.displayFreshness==='recovering'?t('pulse.updatingShort'):'';
-}

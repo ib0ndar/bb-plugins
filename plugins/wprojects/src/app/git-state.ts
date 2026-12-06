@@ -53,9 +53,12 @@ export function gitIcon(facts:GitFacts|undefined,working:boolean):GitStage|null 
 }
 
 const clean=(stage:GitStage|null)=>!stage||stage.shape==='merged'&&!stage.badge;
-/** Nothing left to land: the branch state is known and the row would carry no icon, or a clean Merged. */
-export function landed(facts:GitFacts|undefined):boolean {
- return !!facts?.known&&clean(gitStage(facts,false));
+/**
+ * Close merged: the task's change is shown to have reached its base, by a known branch with nothing unmerged or uncommitted, or a
+ * clean Merged pull request. A task with no git at all (no environment, or a non-git one) shows nothing merged and never qualifies.
+ */
+export function merged(facts:GitFacts|undefined):boolean {
+ return !!facts?.known&&(!!facts.branch||facts.pr?.state==='merged')&&clean(gitStage(facts,false));
 }
 /** Something is visibly left to land, whether or not the branch state is known; never the mere absence of knowledge. */
 export function holds(facts:GitFacts|undefined):boolean {

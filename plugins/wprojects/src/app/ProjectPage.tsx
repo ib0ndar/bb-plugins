@@ -7,6 +7,7 @@ import { StartChat } from './ShellForms';
 import { ProjectContext } from './ProjectContext';
 import { ProfilesSummary } from './ProfilesSummary';
 import { ShellNotice } from './shell-shared';
+import { t } from './strings';
 
 export function ProjectPage({ projectId, view, rootId }: { projectId: string; view?: string; rootId?: string }) {
   const state = useShellData('project', { projectId });
@@ -43,9 +44,9 @@ export function ProjectPage({ projectId, view, rootId }: { projectId: string; vi
     return (
       <div className="wp-shell wp-content">
         <h1>{p.name}</h1>
-        <h2>WProjects is off for this project</h2>
-        <p>Enable explicitly to use Project chat and task controls.</p>
-        <code>bb wprojects enable {p.id}</code>
+        {/* The board's own words; the button below turns WProjects on, so no command is shown. */}
+        <h2>{t('banner.disabled.title')}</h2>
+        <p>{t('banner.disabled.body')}</p>
         <ShellNotice error={error} />
         <Button variant="outline" size="default" onClick={() =>
             void call('setup', { projectId })

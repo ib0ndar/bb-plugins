@@ -1,5 +1,5 @@
 import {describe,expect,it} from 'vitest';
-import {gitIcon,gitStage,holds,landed,landingTrack,NO_GIT,type GitBranchFacts,type GitFacts,type GitPrFacts} from './git-state';
+import {gitIcon,gitStage,holds,landingTrack,merged,NO_GIT,type GitBranchFacts,type GitFacts,type GitPrFacts} from './git-state';
 
 const branch=(over:Partial<GitBranchFacts>={}):GitBranchFacts=>({uncommitted:false,files:0,ahead:0,unmerged:false,...over});
 const pr=(over:Partial<GitPrFacts>={}):GitPrFacts=>({number:479,url:'https://example.invalid/pull/479',state:'open',checks:'none',failed:0,conflicts:false,...over});
@@ -44,21 +44,22 @@ describe('git icon',()=>{
  });
 });
 
-describe('landed',()=>{
- it('is true only for a known state with nothing left, or a clean Merged',()=>{
-  expect(landed(NO_GIT)).toBe(true);
-  expect(landed(facts())).toBe(true);
-  expect(landed(facts({unmerged:true,ahead:3},{state:'merged'}))).toBe(true);
-  expect(landed(facts({uncommitted:true},{state:'merged'}))).toBe(false);
-  expect(landed(facts({uncommitted:true,files:1}))).toBe(false);
-  expect(landed(facts({unmerged:true,ahead:1}))).toBe(false);
-  expect(landed(facts({},{state:'open',checks:'passing'}))).toBe(false);
-  expect(landed(facts({},{state:'closed'}))).toBe(false);
+describe('merged',()=>{
+ it('is true only for a known branch with nothing left, or a clean Merged',()=>{
+  expect(merged(NO_GIT)).toBe(false);
+  expect(merged({known:true,pr:pr({state:'merged'})})).toBe(true);
+  expect(merged(facts())).toBe(true);
+  expect(merged(facts({unmerged:true,ahead:3},{state:'merged'}))).toBe(true);
+  expect(merged(facts({uncommitted:true},{state:'merged'}))).toBe(false);
+  expect(merged(facts({uncommitted:true,files:1}))).toBe(false);
+  expect(merged(facts({unmerged:true,ahead:1}))).toBe(false);
+  expect(merged(facts({},{state:'open',checks:'passing'}))).toBe(false);
+  expect(merged(facts({},{state:'closed'}))).toBe(false);
  });
  it('never concludes from an unknown state',()=>{
-  expect(landed(undefined)).toBe(false);
-  expect(landed({known:false})).toBe(false);
-  expect(landed({known:false,pr:pr({state:'merged'})})).toBe(false);
+  expect(merged(undefined)).toBe(false);
+  expect(merged({known:false})).toBe(false);
+  expect(merged({known:false,pr:pr({state:'merged'})})).toBe(false);
  });
 });
 

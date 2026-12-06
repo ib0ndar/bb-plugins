@@ -1,0 +1,43 @@
+{
+  "name": "bb-plugin-design",
+  "version": "0.1.0",
+  "type": "module",
+  "description": "One design system for BB: size, spacing, radius, type, state and motion tokens, applied to BB's own shell.",
+  "private": true,
+  "license": "MIT",
+  "engines": {
+    "bb": ">=0.51",
+    "bbPluginSdk": ">=0.6.227"
+  },
+  "bb": {
+    "name": "Design",
+    "description": "One design system for BB: size, spacing, radius, type, state and motion tokens, applied to BB's own shell.",
+    "branding": {
+      "icon": "Ruler"
+    },
+    "server": "./server.ts",
+    "app": "./app.tsx"
+  },
+  "files": [
+    "dist/",
+    "app.tsx",
+    "app.css",
+    "tokens.css",
+    "global.css",
+    "DESIGN.md",
+    "README.md",
+    "tsconfig.json"
+  ],
+  "dependencies": {
+    "@get-bb/plugin-sdk": "0.6.227"
+  },
+  "devDependencies": {
+    "@types/node": "^22.0.0",
+    "typescript": "^5.7.0"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "test": "node --test test/",
+    "build": "bb plugin build ."
+  }
+}

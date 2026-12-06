@@ -160,6 +160,8 @@ it('opens a Threads row in the center and modified activation in a browser tab',
   const browser=vi.spyOn(window,'open').mockReturnValue(null);
   const {adapter,calls}=makeAdapter(makeWorld({threads:[makeThread({id:'child',title:'Child',href:'/host-child',updatedAt:Date.now()})]}));
   render(withAdapter(adapter,<Overview coordinatorId="coord"/>));
+  // An idle child sits in On hold, which starts collapsed.
+  fireEvent.click(screen.getByRole('button',{name:/^On hold/}));
   const row=screen.getByRole('button',{name:/Child/});
   fireEvent.click(row);expect(calls.open).toHaveBeenLastCalledWith('child',expect.objectContaining({target:'auto',title:'Child'}));
   fireEvent.keyDown(row,{key:'Enter',ctrlKey:true});expect(browser).toHaveBeenCalledWith('/host-child','_blank','noopener,noreferrer');expect(calls.open).toHaveBeenCalledOnce();browser.mockRestore();

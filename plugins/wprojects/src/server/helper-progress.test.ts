@@ -1,5 +1,6 @@
 import {describe,expect,it,vi} from 'vitest';
 import {NATIVE_EDGE_MAX,NATIVE_EDGE_TTL_MS,nativeEdgeReader,readHelperProgress} from './helper-progress';
+import {SettledReads} from './settled-reads';
 const record={outcomeId:'o',threadId:'h',kind:'result' as const,summary:'Checkpoint',createdAt:1};
 const fixture=()=>({port:{latestWorkOutcome:vi.fn(async()=>({latestWorkTurn:'t',running:false,state:'outcome' as const,outcome:record})),hasAnyOutcome:async()=>true,readOutcome:async()=>record,latestTerminal:async()=>undefined},receipt:vi.fn(async()=>({state:'accepted' as const,at:1})),signals:vi.fn(async()=>({pending:false,busy:false,queuedWork:'none' as const}))});
 it('closes only idle helpers with a delivered terminal outcome and no work',async()=>{
@@ -81,4 +82,30 @@ describe('nativeEdgeReader',()=>{
   await read('t0');expect(host).toHaveBeenCalledTimes(NATIVE_EDGE_MAX+2);
   await read('t'+NATIVE_EDGE_MAX);expect(host).toHaveBeenCalledTimes(NATIVE_EDGE_MAX+2);
  });
+});
+
+it('turns the event loop between batches of a long helper walk',async()=>{
+ // The reads are synchronous KV in the bb server: a walk that never leaves the microtask queue stalls every request.
+ const f=fixture();let turned=false,seenAfterTurn=false;setImmediate(()=>{turned=true;});
+ f.port.latestWorkOutcome.mockImplementation(async()=>{if(turned)seenAfterTurn=true;return {latestWorkTurn:'t',running:false,state:'outcome' as const,outcome:record};});
+ const threads=Array.from({length:40},(_,i)=>({id:`h${i}`,parentThreadId:'r',status:'idle'}));
+ await readHelperProgress('p','c',threads,f.port,f.receipt,f.signals);
+ expect(seenAfterTurn).toBe(true);
+});
+it('keeps archived helpers\' marks for later walks, and a refresh re-reads them',async()=>{
+ const f=fixture(),marks=new SettledReads();
+ const own=(id:string)=>({...record,threadId:id,outcomeId:`o-${id}`});
+ const port={latestWorkOutcome:vi.fn(async(_p:string,id:string)=>({latestWorkTurn:'t',running:false,state:'outcome' as const,outcome:own(id)})),hasAnyOutcome:async()=>true,readOutcome:async(_p:string,outcomeId:string)=>own(outcomeId.slice(2)),latestTerminal:async()=>undefined};
+ const threads=[{id:'a',parentThreadId:'r',status:'idle',archivedAt:5,updatedAt:1},{id:'l',parentThreadId:'r',status:'idle',archivedAt:null,updatedAt:1}];
+ const walk=()=>readHelperProgress('p','c',threads,port,f.receipt,f.signals,undefined,undefined,undefined,marks);
+ const reads=()=>port.latestWorkOutcome.mock.calls.map(c=>c[1]);
+ expect(await walk()).toEqual({a:'result',l:'result'});
+ expect(await walk()).toEqual({a:'result',l:'result'});
+ expect(reads()).toEqual(['a','l','l']);
+ await marks.refresh(walk);
+ expect(reads()).toEqual(['a','l','l','a','l']);
+ // A row change or a KV write naming the helper drops its mark.
+ threads[0]!.updatedAt=2;await walk();
+ await marks.write('route-outcome-delivery:a',async()=>{});await walk();
+ expect(reads().filter(id=>id==='a')).toHaveLength(4);
 });

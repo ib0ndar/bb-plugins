@@ -34,7 +34,8 @@ export function readUpgradeHealth(data:string,start:number,end=Date.now()) {
    entries.push({file,line:index+1,time:at,level,message,context:/\bwprojects\b/i.test(line)?'wprojects':'plugin'});
   }
  }
- const loaded=entries.filter(e=>/\bplugin wprojects@\S+ loaded\b/.test(e.message));
+ // Stock bb 0.51 logs `[plugin:wprojects] loaded version X`; older runtimes logged `plugin wprojects@X loaded`.
+ const loaded=entries.filter(e=>/\bplugin wprojects@\S+ loaded\b|\[plugin:wprojects\] loaded version \S+/.test(e.message));
  const errors=entries.filter(e=>e.level>=50);
  const status=errors.length?'fail':unreadable||!loaded.length?'missing':'pass';
  const detail=errors.length?`${errors.length} plugin-context error/fatal record(s) in phase window`:unreadable?'Plugin log evidence is unreadable or has no usable timestamp':!loaded.length?'No plugin wprojects@… loaded positive control in phase window':`${loaded.length} WProjects load observation(s); no plugin-context error/fatal records`;

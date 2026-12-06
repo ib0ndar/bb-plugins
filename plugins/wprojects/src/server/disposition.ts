@@ -79,7 +79,9 @@ const RUNNING: readonly ThreadStatus[] = RUNNING_CHILD_STATUSES.filter(status =>
 export function helperState(h: Pick<HelperFacts, "status" | "queued" | "backgroundWork" | "failedTwice" | "retrying"> & { pending?: boolean }): HelperState {
   if (!h.pending && RUNNING.includes(h.status)) return "running";
   if (h.failedTwice || h.status === "error" || h.queued === "failed") return "failed";
-  return "ended";
+  // Shared working rule (src/working.ts): fresh background work runs too, below a current failure as everywhere else.
+  // `backgroundWork` is already the fresh-idle fact.
+  return !h.pending && h.backgroundWork ? "running" : "ended";
 }
 
 /** Delivery notes ride along a row's line: they never name why it needs you, nor stand in for its state or result. */
@@ -110,7 +112,7 @@ export function disposition(f: DirectionFacts): Disposition {
   }
   if (failed) return { ...base, state: "failed", holder: "owner", chips: [...chips, ...info] };
   const waiting = f.sendAt !== undefined && f.sendAt > f.now;
-  const working = executing || running > 0;
+  const working = executing || f.backgroundWork || running > 0;
   if (working) {
     if (f.retried) chips.push({ kind: "retried" });
     chips.push(...info);

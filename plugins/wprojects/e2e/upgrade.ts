@@ -4,6 +4,7 @@ import {statusUpgrade} from './status-upgrade.ts';
 import {openUpgradeReport} from './upgrade-report.ts';
 import {readUpgradeHealth} from './upgrade-health.ts';
 import {sidebarThreadRows} from './upgrade-sidebar.ts';
+import {groupRows} from './board-rows.ts';
 import { upgradeLab } from './upgrade-lab.ts';
 import {checkRetirementHistory} from './retirement-history.ts';
 import {checkP4ArchiveUpgrade} from './p4-archive-upgrade.ts';
@@ -116,6 +117,15 @@ async function reportHostMenuEntry(page:import('playwright').Page,threadHeader:i
  const listed=await item.waitFor({timeout:3000}).then(()=>true,()=>false);await page.keyboard.press('Escape');
  console.log(`Host Thread actions menu on disabled ${id}: ${listed?'lists':'does not list'} a Tasks entry`);
 }
+/** Opens the Task Board: the previous plugin's Tasks button, else the "your turn" mark, else the right panel's tab. */
+async function openBoard(page:import('playwright').Page,threadHeader:import('playwright').Locator){
+ const tasks=page.getByRole('button',{name:/^Tasks(?:(?:,| ·) .+)?$/}).first();
+ if(await tasks.isVisible()){await tasks.click();return;}
+ const mark=page.locator('.wp-your-turn').first();
+ if(await mark.isVisible()){await mark.click();return;}
+ const show=page.getByRole('button',{name:/^Show right panel/});if(await show.isVisible())await show.click();
+ await page.getByRole('button',{name:'Show task board panel'}).click();
+}
 async function pinTasks(page:import('playwright').Page,threadHeader:import('playwright').Locator) {
  const actions=threadHeader.getByRole('button',{name:'Thread actions',exact:true});
  await actions.waitFor({state:'visible'});await actions.click();
@@ -138,33 +148,58 @@ try {
     if(kind==='normal')await pinTasks(page,threadHeader);
     await observe(`threads-${kind}`,async()=>{
      await threadHeader.getByRole('button',{name:'Thread actions',exact:true}).waitFor({state:'visible'});
-     const button=page.getByRole('button',{name:/^Tasks(?:(?:,| ·) .+)?$/}).first();
-     if(kind!=='disabled')await button.waitFor({timeout:5000}).catch(()=>{});
-     // The disabled check below reads the plugin's own class; prove the class still marks the pinned button, so a
-     // rename cannot make that check pass vacuously.
-     if(kind==='normal'&&size==='desktop')assert.ok(await page.locator('.wp-threads-header').first().isVisible(),`Pinned Tasks button .wp-threads-header on ${id}, ${theme}`);
-     let visible=await button.isVisible();
-     // bb 0.49 lists every plugin header action in the host's Thread actions menu, for every project; on a disabled
-     // project only the plugin's own button can say whether Tasks is offered, so the host menu is not consulted there.
-     if(kind==='disabled'){visible=await page.locator('.wp-threads-header').first().isVisible();await reportHostMenuEntry(page,threadHeader,id);}
-     else if(!visible){const actions=threadHeader.getByRole('button',{name:'Thread actions',exact:true});if(await actions.isVisible()){await actions.click();const item=page.getByRole('menuitem',{name:/^Tasks/});try{await item.waitFor({timeout:3000});}catch{}visible=await item.isVisible();await page.keyboard.press('Escape');}}
-     if(visible&&kind!=='disabled'&&size==='desktop'){const count=attentionCount(id);const label=(await button.getAttribute('aria-label'))?.trim()??'';const needs=label.match(/(\d+) needs? you/);assert.ok(label.startsWith('Tasks'),`Threads label on ${id}: ${label}`);assert.equal(needs?Number(needs[1]):0,count,`Threads needs-you count on ${id}: ${label}`);}
-     assert.equal(visible,kind!=='disabled',`Threads visibility on ${id}, ${size}, ${theme}`);
+     // Simplify item 1: the top bar's one project control is "your turn N", shown only when N > 0 and hidden while
+     // the Task Board tab shows. Close the panel so the mark can show, then hold its N to the board's own rows.
+     // The previous plugin (the "before" phase) still pins a Tasks button: observe it as it was.
+     const tasks=page.getByRole('button',{name:/^Tasks(?:(?:,| ·) .+)?$/}).first();
+     if(kind!=='disabled')await Promise.race([tasks.waitFor({timeout:5000}),page.locator('.wp-your-turn').first().waitFor({timeout:5000})]).catch(()=>{});
+     if(kind!=='disabled'&&await tasks.isVisible()){
+       // The disabled check below reads the plugin's own class; prove the class still marks the pinned button, so a
+       // rename cannot make that check pass vacuously.
+       if(kind==='normal'&&size==='desktop')assert.ok(await page.locator('.wp-threads-header').first().isVisible(),`Pinned Tasks button .wp-threads-header on ${id}, ${theme}`);
+       let visible=await tasks.isVisible();
+       // bb 0.49 lists every plugin header action in the host's Thread actions menu, for every project; on a disabled
+       // project only the plugin's own button can say whether Tasks is offered, so the host menu is not consulted there.
+       if(kind==='disabled'){visible=await page.locator('.wp-threads-header').first().isVisible();await reportHostMenuEntry(page,threadHeader,id);}
+       else if(!visible){const actions=threadHeader.getByRole('button',{name:'Thread actions',exact:true});if(await actions.isVisible()){await actions.click();const item=page.getByRole('menuitem',{name:/^Tasks/});try{await item.waitFor({timeout:3000});}catch{}visible=await item.isVisible();await page.keyboard.press('Escape');}}
+       if(visible&&kind!=='disabled'&&size==='desktop'){const count=attentionCount(id);const label=(await tasks.getAttribute('aria-label'))?.trim()??'';const needs=label.match(/(\d+) needs? you/);assert.ok(label.startsWith('Tasks'),`Threads label on ${id}: ${label}`);assert.equal(needs?Number(needs[1]):0,count,`Threads needs-you count on ${id}: ${label}`);}
+       assert.equal(visible,kind!=='disabled',`Threads visibility on ${id}, ${size}, ${theme}`);
+      return;
+     }
+     const hide=page.getByRole('button',{name:/^Hide right panel/});if(await hide.isVisible())await hide.click();
+     const mark=page.locator('.wp-your-turn').first();
+     if(kind!=='disabled')await mark.waitFor({timeout:5000}).catch(()=>{});
+     const label=await mark.isVisible()?(await mark.getAttribute('aria-label'))??'':'';
+     const marked=Number(label.match(/^Your turn: (\d+)\./)?.[1]??0);
+     if(kind==='disabled'){
+       assert.equal(await page.locator('.wp-threads-header').first().isVisible(),false,`Threads visibility on ${id}, ${size}, ${theme}`);
+       await reportHostMenuEntry(page,threadHeader,id);
+     } else if(size==='desktop'){
+       await openBoard(page,threadHeader);
+       await page.locator('[data-testid^="group-"],[data-testid="overview-empty"]').first().waitFor();
+       const rows=await groupRows(page.locator('[data-testid="group-Your turn"]').first());
+       assert.equal(marked,rows,`Your turn mark on ${id}, ${theme}: "${label}" vs ${rows} Your turn row(s)`);
+       assert.equal(await mark.isVisible(),false,`Your turn mark hides while the Task Board shows on ${id}, ${theme}`);
+     }
     });
     if(kind!=='disabled'&&size==='desktop'&&theme==='light') {
       let shown:number|undefined,locatorError:unknown;
       try {
-        const button=page.getByRole('button',{name:/^Tasks(?:(?:,| ·) .+)?$/}).first();
-        if(await button.isVisible())await button.click();else {await threadHeader.getByRole('button',{name:'Thread actions',exact:true}).click();await page.getByRole('menuitem',{name:/^Tasks/}).click();}
-        const group=page.locator('[data-testid="group-needsYou"],[data-testid="group-taskNeedsYou"]').first();
+        await openBoard(page,threadHeader);
+        // The 7c0d4f84 board names the group needsYou; the redesigned board names it "Your turn".
+        const group=page.locator('[data-testid="group-needsYou"],[data-testid="group-taskNeedsYou"],[data-testid="group-Your turn"]').first();
         await page.locator('[data-testid^="group-"],[data-testid="overview-empty"]').first().waitFor();
         shown=0;
         if(await group.count()){
           const badge=group.getByTestId('group-count');
           const headingCount=group.locator('[data-group-heading] > span').first();
-          const count=await badge.count()?badge:await headingCount.count()?headingCount:group.locator('h3 button > span').first();
-          // CSS uppercases rendered innerText; parse the canonical DOM label.
-          shown=needsYouCount((await count.textContent())??'');
+          // The board from 2026-12-06 shows no group count (owner): its Your turn rows are the count.
+          if(!await badge.count()&&await group.getAttribute('data-testid')==='group-Your turn')shown=await groupRows(group);
+          else {
+            const count=await badge.count()?badge:await headingCount.count()?headingCount:group.locator('h3 button > span').first();
+            // CSS uppercases rendered innerText; parse the canonical DOM label.
+            shown=needsYouCount((await count.textContent())??'');
+          }
         }
       } catch(e) {locatorError=e;}
       // The panel counts every Needs you direction (pending question, failed after retry, loop cap), so compare with the server aggregate; `snapshot.needsYou` stays the pending-interaction count for the cross-phase comparison.

@@ -74,7 +74,7 @@ async function readTasksBoardPass(adapter:ServerAdapter,config:ProjectConfig,arg
   });
   if(threads.length&&!Object.keys(plans).length)return unavailable('canonical-plan-read-unavailable');
   const outcomeReader=new Outcomes(adapter,Date.now);
-  const helperProgress=facts?.helperProgress??await toolStage('tasksBoard.helperProgress',()=>readHelperProgress(config.projectId,coordinatorId,threads,displayWorkPort(adapter,outcomeReader),id=>outcomeReader.receipt(id),id=>adapter.idleSignals(id),!args.threadId?projectHelperSignals(adapter):undefined,undefined,nativeEdge(adapter)));
+  const helperProgress=facts?.helperProgress??await toolStage('tasksBoard.helperProgress',()=>readHelperProgress(config.projectId,coordinatorId,threads,displayWorkPort(adapter,outcomeReader),id=>outcomeReader.receipt(id),id=>adapter.idleSignals(id),!args.threadId?projectHelperSignals(adapter):undefined,undefined,nativeEdge(adapter),adapter.settled));
   // Background counts and the tracker's activity time come from the rows this read's row pass already holds.
   // A failed signal read degrades to grouping without background work; it never fails the board read.
   const signals=adapter.statusSignalsMany?await toolStage('tasksBoard.signals',()=>adapter.statusSignalsMany!(threads.map(t=>t.id)).catch(()=>({} as Awaited<ReturnType<NonNullable<ServerAdapter['statusSignalsMany']>>>))):{};

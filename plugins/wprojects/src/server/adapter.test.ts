@@ -4001,8 +4001,14 @@ describe("A1r report reads named rows, never the project", () => {
       expect(spans[0].stages['projectState.'+stage]).toEqual(expect.any(Number));
     }
     logs.length=0;
+    // README § Plan reads: with no thread signal the next build answers plans from memory; a signal re-reads only its thread.
+    const second=f.harness.inspection.sdk.calls.length;
     await reads.projectState('proj_test');
-    expect(planReads(f,before)).toHaveLength(6);
+    expect(planReads(f,second)).toEqual([]);
+    await f.harness.behavior.emitThreadEvent('thread.idle',{thread:f.records.get('child')!,lastAssistantText:null} as any);
+    const third=f.harness.inspection.sdk.calls.length;
+    await reads.projectState('proj_test');
+    expect(planReads(f,third)).toEqual(['child']);
   });
 
   it.each(['unavailable','wrong-project'] as const)('S1 configured coordinator attention survives a %s state lookup',async failure=>{
@@ -4109,7 +4115,7 @@ describe("A1r report reads named rows, never the project", () => {
     expect(state.attentionCount).toBe(3); // A failed plan read does not hide the row's pending question.
     const start=f.harness.inspection.sdk.calls.length;
     await reads.projectState('proj_test');
-    expect(planReads(f,start).sort()).toEqual(['child','coord','grandchild']);
+    expect(planReads(f,start)).toEqual(['grandchild']); // A failed read is never kept; settled plans are.
   });
 
   it('public board reads reuse archived helper stamps while discovery remains separate',async()=>{

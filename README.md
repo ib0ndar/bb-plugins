@@ -5,6 +5,7 @@ package.json, README and tests.
 
 | Plugin | What it does |
 | --- | --- |
+| [design](plugins/design/) | One design system for bb plugins: shared size, radius, type and state tokens with desktop fallbacks. |
 | [models](plugins/models/) | Pick the model, effort and provider for each thread from one catalog of model cards and routing packs. |
 | [wprojects](plugins/wprojects/) | Run a project from one coordinator thread that briefs child threads, tracks their results on a board, and keeps a project brain. |
 | [model-filter](plugins/model-filter/) | Show only the models you choose in bb's standard model pickers. |

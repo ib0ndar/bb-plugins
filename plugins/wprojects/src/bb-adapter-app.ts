@@ -1,10 +1,11 @@
 import {eligibleJudgedThreadIds, type JudgedEnding} from './thread-turn';
 import type {StateReadCaller,StateRecoveryCause} from './state-read-caller';
 import {ArchiveFailure} from './app/resolved-pages';
+import {nextRead,toCountdowns,type ContinuationsResult,type Countdown,type CountdownAction} from './app/continuations';
 import {projectStateOwner} from './app/project-state-owner';
 import {TasksReadProvider, useTasksReadPolicy} from "./app/tasks-read-policy";
 import {boardCardView} from "./app/card-state";
-import {aggregateStatusBadge,aggregateStatusLabel,projectFacts} from "./app/project-facts";
+import {projectFacts} from "./app/project-facts";
 import { coveredPlans, threadGraph, unavailablePlans } from './app/thread-plans';
 import { createMembershipRead } from './app/thread-membership';
 import type { ThreadPlansResult } from './app/thread-plans';
@@ -12,6 +13,7 @@ import { parseViewSettings } from "./app/views";
 import { requestAgentsFocus, requestAgentsPanel, useAgentsPanelOpen } from './app/agents-focus';
 import { overlayTitle } from './app/overlay-routes';
 import { BackgroundActivityTracker } from './background-activity';
+import { createSidebarFeed } from './sidebar-feed';
 import { createNavigationWarmReads, readNavigationProject, readNavigationTask } from './app/navigation-reads';
 import { TabFavicon } from './app/TabFavicon';
 import { mountTabFavicon } from './app/tab-favicon';
@@ -29,7 +31,7 @@ import { useMounted } from './app/hooks';
 import { createSharedRead } from './coalesce';
 import { createPresentationReads } from './app/presentation-reads';
 import { afterPaint, whenIdle, onVisible, pageHidden, pollWhileVisible, BACKSTOP_POLL_MS } from './app/poll';
-import { createElement, Fragment, useLayoutEffect, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { createElement, Fragment, memo, useLayoutEffect, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import type { ComponentPropsWithRef, ComponentType, ReactNode } from "react";
 import { Folder, Layers, BookOpen, FlaskConical, Code, Compass, Lightbulb, Box, Pin, PinOff, List, Plus, Ellipsis, Pencil, Settings, Palette, ArrowUp, ArrowDown, Archive, ExternalLink, Bell, Check, Undo2 } from 'lucide-react';
 import { Briefcase, Calendar, Camera, ChartBar, CircleDollarSign, Cloud, Database, FileText, Flag, Globe, GraduationCap, Heart, Home, Laptop, Leaf, Map as MapIcon, Microscope, Music, Package, PenTool, Rocket, Search, Server, Shield, ShoppingBag, Sparkles, Star, Target, Terminal, Users, Wrench } from 'lucide-react';
@@ -44,6 +46,9 @@ import {
   experimental_useRpcKeyedQuery,
   useSettings,
   experimental_useAppPanel,
+  experimental_usePanelTabs,
+  experimental_showErrorToast,
+  experimental_usePluginId,
   experimental_useTabVisible,
   experimental_useSidebarThreads,
   experimental_useSidebarThreadSplit,
@@ -269,7 +274,14 @@ function useOpenThread(coordinatorId?: string, projectId?: string): (threadId: s
 
 const backgroundActivity = new BackgroundActivityTracker();
 /** `environmentId` is null for a host thread that has no environment (nothing to land) and absent only on rows that do not come from the host list. */
+// bb keeps a row object while the row is unchanged; its projection is kept with it, so unchanged rows stay referentially equal.
+const projectThreads = new WeakMap<PluginSidebarThread, ProjectThread>();
 export function toProjectThread(t: PluginSidebarThread): ProjectThread {
+  let thread = projectThreads.get(t);
+  if (!thread) { thread = projectThread(t); projectThreads.set(t, thread); }
+  return thread;
+}
+function projectThread(t: PluginSidebarThread): ProjectThread {
   return {
     id: t.id,
     href: t.href,
@@ -876,14 +888,8 @@ export function useThreadsHeader(threadId:string, projectId:string | null) {
   useEffect(()=>presentationReads.subscribe(refresh),[refresh]);
   useEffect(()=>afterPaint(refresh),[refresh]);
   useProjectRead(projectId ?? '',rpcRef);
-  const aggregate=useProjectState(accentVisible ? known?.coordinatorId ?? '' : '',true,projectId??undefined);
-  const hostCount=known?.coordinatorId ? descendantsOf(known.coordinatorId,rows).filter(t=>t.hasPendingInteraction).length : 0;
-  const agents=aggregate.state?.enabled ? aggregate.state.agents : undefined;
-  const running=aggregate.state?.enabled ? aggregate.state.running : undefined;
-  const count=agents?.needsYou ?? hostCount;
   const panel=experimental_useAppPanel();
   const native=useNativeChatOpen();
-  const [error,setError]=useState('');
   const coordinatorId=known?.coordinatorId;
   const tab=useCallback(()=>{
     const accepted=panel.openTab({tab:{id:OVERVIEW_TAB_ID,context:{kind:'thread'},availability:'fixed'}});
@@ -892,12 +898,17 @@ export function useThreadsHeader(threadId:string, projectId:string | null) {
   },[panel,coordinatorId]);
   useAgentsPanelOpen(accentVisible ? coordinatorId ?? undefined : undefined,tab,threadId);
   const open=()=>{
-    setError('');
     if(accentVisible && known?.coordinatorId===threadId) tab();
     else if(accentVisible && projectId && known?.coordinatorId)
-      native.project(projectId,known.coordinatorId,false,()=>setError('Could not open Project chat. Try again.'),()=>requestAgentsPanel(known.coordinatorId!,known.coordinatorId!));
+      native.project(projectId,known.coordinatorId,false,()=>experimental_showErrorToast({error:undefined,fallbackMessage:'Could not open Project chat. Try again.'}),()=>requestAgentsPanel(known.coordinatorId!,known.coordinatorId!));
   };
-  return {accentVisible,visible:accentVisible,count,agents,running,countsStatus:aggregateStatusLabel(aggregate),countsBadge:aggregateStatusBadge(aggregate),open,retry:()=>{setError('');void aggregate.refresh();},error:error || (aggregate.status==='error' ? aggregate.readError ?? aggregate.error ?? 'The aggregate read failed without an error cause.' : '')};
+  return {accentVisible,visible:accentVisible,coordinatorId:accentVisible?coordinatorId:undefined,open};
+}
+/** Whether this surface's side panel shows this plugin's Task Board tab right now. */
+export function useBoardTabVisible() {
+  const tabs=experimental_usePanelTabs(),pluginId=experimental_usePluginId();
+  const selected=tabs.open?tabs.tabs.find(tab=>tab.key===tabs.selectedKey):undefined;
+  return selected?.detail.kind==='plugin'&&selected.detail.pluginId===pluginId&&selected.detail.tab.id===OVERVIEW_TAB_ID;
 }
 
 // ---------------------------------------------------------------------------
@@ -958,6 +969,47 @@ function useCardState(coordinatorId:string,thread:ProjectThread|undefined,marks:
   if(thread&&!member)known.current.view=undefined;
   const status=thread&&!member?'unavailable':plans.status==='error'||marks.status==='error'?'error':plans.status==='unavailable'?'unavailable':covered&&known.current.view?'ready':'loading';
   return {status,view:known.current.view,refresh:async()=>{await Promise.all([marks.refresh(),plans.refresh()]);}};
+}
+
+
+const NUDGER='nudger';
+const engineStatus=z.object({state:z.string(),sendAt:z.number().nullable(),totalMs:z.number().nullable(),checkIn:z.boolean(),updatedAt:z.number(),stoppedByOperator:z.literal(true).optional()}).passthrough();
+/**
+ * Countdowns of automatic continuation for idle board threads, from the Nudger plugin. `revision`
+ * changes whenever a listed thread's status or clock does, which is when Nudger can start judging;
+ * transient states re-read on their own short schedule (continuations.ts). A missing or failing
+ * Nudger means no countdowns and no buttons, never an error on the board.
+ */
+function useContinuations(threadIds:readonly string[],revision:string):ContinuationsResult{
+  const sdk=useSdk(),sdkRef=useRef(sdk);sdkRef.current=sdk;
+  const reads=useTasksReadPolicy();
+  const key=[...new Set(threadIds)].sort().join('\n');
+  const [state,setState]=useState<{key:string;data:Record<string,Countdown>;ok:boolean}>({key:'',data:{},ok:false});
+  const [tick,setTick]=useState(0);
+  const generation=useRef(0);
+  useEffect(()=>{
+    if(!reads.active||!key||pageHidden())return;
+    const mine=++generation.current;
+    const controller=new AbortController();
+    void sdkRef.current.plugins.callRpc({pluginId:NUDGER,method:'nudger_continuations_v1',input:{threadIds:key.split('\n')},signal:controller.signal,
+      outputSchema:z.object({statuses:z.record(z.string(),engineStatus)})}).then(result=>{
+      if(mine===generation.current)setState({key,data:toCountdowns(result.statuses,Date.now()),ok:true});
+    },()=>{if(mine===generation.current&&!controller.signal.aborted)setState({key,data:{},ok:false});});
+    return ()=>controller.abort();
+  },[key,revision,tick,reads.active]);
+  const data=state.key===key?state.data:{};
+  const due=nextRead(data,Date.now());
+  useEffect(()=>{
+    if(due===null||!reads.active)return;
+    const timer=window.setTimeout(()=>setTick(value=>value+1),due);
+    return ()=>window.clearTimeout(timer);
+  },[due===null?null:Math.round(due/250),state,reads.active]);
+  const act=useCallback(async(threadId:string,action:CountdownAction)=>{
+    const method=action==='now'?'nudger_continuation_send_now_v1':'nudger_continuation_cancel_v1';
+    try{await sdkRef.current.plugins.callRpc({pluginId:NUDGER,method,input:{threadId},outputSchema:engineStatus});}
+    finally{setTick(value=>value+1);}
+  },[]);
+  return state.ok&&state.key===key?{data,act}:{data};
 }
 
 export const appAdapter: AppAdapterExt = {
@@ -1048,6 +1100,7 @@ export const appAdapter: AppAdapterExt = {
     return useCurrentEndings(threads,reads.active);
   },
   useBoardArchive,
+  useContinuations,
   useProjectThreads,
   useThreadPlans,
   useResolved,
@@ -1140,9 +1193,13 @@ export function useCurrentEndings(threads:readonly ProjectThread[],active=true) 
     }else if(fact)data[id]=fact;
   }
   if(active)last.current=data;
+  // Equal facts keep one object, so memoized sidebar rows and project sources skip a re-render.
+  const stable=useRef<{key:string;data:Record<string,JudgedEnding>}>({key:'',data});
+  const key=JSON.stringify(data);
+  if(stable.current.key!==key)stable.current={key,data};
   const status=ids.length===0?'ready':read.error||unavailable.size||connection!=='connected'?'error':
     !active||!read.data||read.reading||waitingForClock?'loading':'ready';
-  return {data,status,refresh:read.refresh} as const;
+  return {data:stable.current.data,status,refresh:read.refresh} as const;
 }
 /** Sidebar aggregates reuse the Overview owner and project-scoped events. */
 export function useProjectSignalState(coordinatorId:string, projectId:string) {
@@ -1443,23 +1500,43 @@ export function registerOverlayShell(app: PluginAppBuilder, Body:ComponentType<S
 export function registerShell(app: PluginAppBuilder, components: {Page:ComponentType<{subPath:string}>;List:ComponentType<{activeThreadId:string|null;activeProjectId:string|null;onNavigate:()=>void}>;Header:ComponentType<{subPath:string}>;Modal?:ComponentType<ShellDialogBodyProps>}) {
   if(components.Modal)registerOverlayShell(app,components.Modal);
   app.contentScripts.register({id:'tab-favicon',mount:mountTabFavicon});
+  app.slots.experimental_appOverlay({id:'sidebar-feed',component:SidebarThreadsFeed});
   app.slots.experimental_appOverlay({id:'tab-favicon',component:TabFavicon});
   app.slots.navPanel({id:PROJECTS_PANEL,path:PROJECTS_PANEL,title:'Projects',icon:'Layers',component:components.Page,headerContent:components.Header});
   app.slots.experimental_appOverlay({id:'appearance-editor',component:ThreadAppearanceEditorHost});
   app.slots.experimental_threadList({id:'native-projects',title:'Projects and Chats',component:props=>createElement(components.List,{activeThreadId:props.activeThreadId,activeProjectId:props.activeProjectId,onNavigate:props.onNavigate})});
 }
 
+const sidebarFeed=createSidebarFeed<PluginSidebarThread>();
+const useSidebarFeedVersion=()=>useSyncExternalStore(sidebarFeed.subscribe,sidebarFeed.version);
+/** The only app-wide reader of bb's active sidebar threads for per-row surfaces (README § Render cost). */
+function SidebarThreadsFeed() {
+  const {status,threads}=experimental_useSidebarThreads();
+  useLayoutEffect(()=>sidebarFeed.publish(status,threads),[status,threads]);
+  return null;
+}
 function actionTarget(row:PluginSidebarThread) {
   return {id:row.id,projectId:row.projectId,parentThreadId:row.parentThreadId,parentNotifications:row.parentNotifications,archivedAt:row.archivedAt,pinnedAt:row.pinnedAt,sectionId:row.sectionId,isUnread:row.isUnread,status:row.status,environment:row.environment?.id?{id:row.environment.id,path:null}:null};
 }
 /** bb's own thread menu for one row: a "..." button plus right-click and long-press, and a hover Resolve/Reopen button that runs the same menu action. No menu while the row is not in the sidebar data. */
-export function ThreadRowMenu({threadId,projectId,name,children,archived,resolveLabel,onOpen}:{threadId:string;projectId?:string;name:string;children:ReactNode;archived?:boolean;resolveLabel?:string;onOpen?:()=>void}) {
-  const native=experimental_useSidebarThreads(archived?{experimental_lifecycles:['active','archived']}:undefined).threads.find(t=>t.id===threadId);
+type ThreadRowMenuProps={threadId:string;projectId?:string;name:string;children:ReactNode;archived?:boolean;resolveLabel?:string;onOpen?:()=>void};
+export function ThreadRowMenu(props:ThreadRowMenuProps) {
+  // Active rows come from the app-wide feed (one host hook call for all rows); archived rows and a not yet fed app read the host hook.
+  const fed=useSidebarFeedVersion()>0;
+  return props.archived||!fed?createElement(HostThreadRowMenu,props):createElement(ThreadRowMenuFor,{...props,native:sidebarFeed.get(props.threadId)});
+}
+function HostThreadRowMenu(props:ThreadRowMenuProps) {
+  const native=experimental_useSidebarThreads(props.archived?{experimental_lifecycles:['active','archived']}:undefined).threads.find(t=>t.id===props.threadId);
+  return createElement(ThreadRowMenuFor,{...props,native});
+}
+function ThreadRowMenuFor({threadId,projectId,name,children,resolveLabel,onOpen,native}:ThreadRowMenuProps&{native:PluginSidebarThread|undefined}) {
   const owner=nativeMembership(useSdk());
+  const subscribe=useCallback((notify:()=>void)=>owner?.subscribe(notify,projectId)??(()=>{}),[owner,projectId]);
+  useSyncExternalStore(subscribe,owner?.snapshot??noMembershipChange);
   const row=owner?owner.actionRow(threadId,native):native;
   return row&&(!projectId||row.projectId===projectId)?createElement(RowMenu,{row,name,children,resolveLabel,onOpen}):createElement(Fragment,null,children);
 }
-function RowMenu({row,name,children,resolveLabel,onOpen}:{row:PluginSidebarThread;name:string;children:ReactNode;resolveLabel?:string;onOpen?:()=>void}) {
+const RowMenu=memo(function RowMenu({row,name,children,resolveLabel,onOpen}:{row:PluginSidebarThread;name:string;children:ReactNode;resolveLabel?:string;onOpen?:()=>void}) {
   const thread=actionTarget(row);
   const focusRoot=useRef<HTMLElement|null>(null);
   const zone=useRef<HTMLDivElement|null>(null);
@@ -1474,7 +1551,7 @@ function RowMenu({row,name,children,resolveLabel,onOpen}:{row:PluginSidebarThrea
   const inline=onOpen?[{key:'wprojects:open-task',group:experimental_THREAD_ACTION_GROUPS.open,action:{label:t('plans.openThread'),icon:'MessageSquare' as const,run:onOpen}}]:undefined;
   const trigger=(props:ComponentPropsWithRef<'button'>)=>createElement('button',{...props,type:'button',className:[props.className,'wp-row-actions'].filter(Boolean).join(' '),'aria-label':t('navigation.actionsFor',{name}),'data-pin-no-drag':''},createElement(Ellipsis,{size:16,strokeWidth:1.75,'aria-hidden':true}));
   return createElement(experimental_ThreadActionsContextMenu,{thread,inline,onOpenChange,onCloseAutoFocus,children:createElement('div',{className:'wp-row-menu-zone',ref:zone},children,createElement(RowResolve,{thread,resolveLabel}),createElement(experimental_ThreadActionsMenu,{thread,inline,onOpenChange,onCloseAutoFocus,align:'end',trigger}))});
-}
+});
 /** One icon button for the row's own Resolve/Reopen menu action; absent while the action is not verified for this row. */
 function RowResolve({thread,resolveLabel}:{thread:ReturnType<typeof actionTarget>;resolveLabel?:string}) {
   const entry=experimental_useThreadActions(thread,{keys:[RESOLVE_MENU_KEY]})[0];
@@ -1489,6 +1566,11 @@ function RowResolve({thread,resolveLabel}:{thread:ReturnType<typeof actionTarget
 }
 
 export function CoordinatorNotifications({threadId}:{threadId:string}) {
+  const fed=useSidebarFeedVersion()>0;
+  const row=fed?sidebarFeed.get(threadId):undefined;
+  return !fed?createElement(HostCoordinatorNotifications,{threadId}):row?createElement(CoordinatorNotificationChoices,{row}):null;
+}
+function HostCoordinatorNotifications({threadId}:{threadId:string}) {
   const row=experimental_useSidebarThreads().threads.find(t=>t.id===threadId);
   return row?createElement(CoordinatorNotificationChoices,{row}):null;
 }

@@ -802,6 +802,10 @@ export interface ServerAdapter {
   readBoardThreads?(projectId:string):Promise<ThreadInfo[]>;
   /** Content-free delivery stages, through the host's regular plugin logger. */
   deliveryLog?: (message: string) => void;
+  /** Kept display state (README § Kept display state): a counter every state signal of the project (or of all projects) advances. */
+  stateGeneration?(projectId: string): number;
+  /** Tells open views to re-read a project without advancing its generation. */
+  announceState?(projectId: string): void;
   /** `senderThreadId`'s own recent agent-sent inputs to a thread, newest first: queued rows and accepted turn requests (`threads.promptHistory` omits agent-sent ones). Text only, wrapper removed. */
   /** True only when this exact work turn was started by a typed return of the given result. Reads existing native input; stores nothing. */
   isAcceptanceRework?(threadId: string, workTurnId: string, outcomeId: string): Promise<boolean>;

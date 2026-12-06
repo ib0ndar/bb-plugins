@@ -1,13 +1,11 @@
-.wp-list-state { padding: 16px; border: 1px solid var(--border); border-radius: var(--radius); display: grid; justify-items: start; gap: 8px; }
+.wp-list-state { padding: 16px; border: 1px solid var(--border); border-radius:var(--ds-r-lg, 10px); display: grid; justify-items: start; gap: 8px; }
 .wp-list-state p { margin: 0; }
 .wp-error-details { white-space: pre-wrap; overflow-wrap: anywhere; max-width: 100%; font-size: var(--text-sm); }
 .wp-list-skeleton { display: grid; gap: 8px; padding: 8px; }
 .wp-skeleton-row { display: flex; gap: 8px; align-items: center; min-height: 36px; }
-.wp-skeleton-row span { background: var(--muted); border-radius: var(--radius); height: 16px; width: 65%; }
+.wp-skeleton-row span { background: var(--muted); border-radius:var(--ds-r-lg, 10px); height: 16px; width: 65%; }
 .wp-skeleton-row span:first-child { width: 24px; height: 24px; flex-shrink: 0; }
 
-.wp-threads-action > .wp-threads-error-trigger { grid-area: 1 / 2; align-self: center; }
-.wp-threads-error-popover { position: fixed; inset: auto; margin: 0; padding: 0; border: 0; width: min(360px, calc(100vw - 16px)); max-height: calc(100vh - 16px); overflow: auto; color: var(--foreground); background: var(--popover); }
 
 .wp-read-viewport{width:100%;height:min(560px,60dvh);min-height:180px;overflow:auto;scrollbar-gutter:stable;box-sizing:border-box}
 .wp-read-viewport.wp-read-preview{height:240px;min-height:0}

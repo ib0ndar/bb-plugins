@@ -64,3 +64,19 @@ it('cannot clear a request using an empty observation from a different row clock
   statusChangedAt=11;
   await expect(taskRpc(ctx).judgedEndings(input)).resolves.toEqual({facts:{},unavailable:[]});
 });
+
+it('observes threads eight at a time and answers each in request order',async()=>{
+  let inFlight=0, peak=0;
+  const ids=Array.from({length:20},(_,i)=>`thr_${i}`);
+  const observeDisplay=vi.fn(async(id:string)=>{
+    inFlight++; peak=Math.max(peak,inFlight);
+    await new Promise(resolve=>setTimeout(resolve,Number(id.slice(4))%3));
+    inFlight--;
+    return Number(id.slice(4))%2?{status:'unavailable' as const}:{status:'excluded' as const,reason:'hidden'};
+  });
+  const ctx={bb:{},attentionHost:{observeDisplay,kv:{list:async()=>[]}}} as unknown as ServerCtx;
+  const result=await taskRpc(ctx).judgedEndings({threadIds:[...ids,ids[0]!]});
+  expect(peak).toBe(8);
+  expect(observeDisplay).toHaveBeenCalledTimes(20);
+  expect(result).toEqual({facts:{},unavailable:ids.filter((_,i)=>i%2)});
+});

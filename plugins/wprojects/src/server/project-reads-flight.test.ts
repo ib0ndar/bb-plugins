@@ -89,6 +89,7 @@ it('one settlement per build attributes initiators and counts joiners on the mat
  await Promise.all([poll,roster,next,shared]);
  const records=f.logs.mock.calls.map(([line])=>JSON.parse(line.slice('wprojects-tool-stage '.length)));
  expect(records).toHaveLength(2);
- expect(records[0]).toMatchObject({projectId:'proj_test',caller:'poll',joiners:{poll:1,roster:1}});
- expect(records[1]).toMatchObject({projectId:'proj_test',caller:'event',joiners:{mutation:1}});
+ // With no kept state yet every display caller, the event too, joins the running build; the mutation readback follows it.
+ expect(records[0]).toMatchObject({projectId:'proj_test',caller:'poll',joiners:{poll:1,roster:1,event:1}});
+ expect(records[1]).toMatchObject({projectId:'proj_test',caller:'mutation',joiners:{}});
 });

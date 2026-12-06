@@ -7,21 +7,21 @@
 .wp-library-toggle:focus-visible, .wp-library-row:focus-visible { outline:2px solid var(--ring); }
 .wp-library-title { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 .wp-library-count { margin-left:auto; flex:none; }
-.wp-library-row { display:flex; align-items:center; gap:8px; width:100%; padding:6px 8px; border:0; border-radius:calc(var(--radius) - 2px); background:transparent; color:var(--foreground); text-align:left; cursor:pointer; }
-.wp-library-row:hover { background:var(--state-hover); }
-.wp-library-row[aria-expanded="true"] { background:var(--state-active); }
+.wp-library-row { display:flex; align-items:center; gap:8px; width:100%; padding:6px 8px; border:0; border-radius:var(--ds-r-md, 8px); background:transparent; color:var(--foreground); text-align:left; cursor:pointer; }
+.wp-library-row:hover { background:var(--ds-hover, color-mix(in srgb, var(--foreground) 7.5%, transparent)); }
+.wp-library-row[aria-expanded="true"] { background:var(--ds-selected, color-mix(in srgb, var(--foreground) 15%, transparent)); }
 .wp-library-label { display:grid; min-width:0; flex:1; font-size:var(--text-sm); }
 .wp-library-label > span, .wp-library-label small { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 .wp-library-label small { font-size:var(--text-xs); color:var(--muted-foreground); }
 .wp-library-meta { flex:none; font-size:var(--text-xs); color:var(--muted-foreground); }
-.wp-library-preview { margin:4px 0 10px; border:1px solid var(--border); border-radius:var(--radius); }
+.wp-library-preview { margin:4px 0 10px; border:1px solid var(--border); border-radius:var(--ds-r-lg, 10px); }
 .wp-library-preview header { display:flex; align-items:center; gap:8px; padding:8px 12px; border-bottom:1px solid var(--border); font-size:var(--text-sm); }
 .wp-library-preview header h4 { margin:0; flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:var(--text-sm); font-weight:500; }
-.wp-library-preview header button { flex:none; border:1px solid var(--border); border-radius:calc(var(--radius) - 2px); padding:4px 10px; background:transparent; color:inherit; font-size:var(--text-xs); cursor:pointer; }
-.wp-library-preview header button:hover { background:var(--state-hover); }
+.wp-library-preview header button { flex:none; border:1px solid var(--border); border-radius:var(--ds-r-md, 8px); padding:4px 10px; background:transparent; color:inherit; font-size:var(--text-xs); cursor:pointer; }
+.wp-library-preview header button:hover { background:var(--ds-hover, color-mix(in srgb, var(--foreground) 7.5%, transparent)); }
 .wp-library-preview pre { margin:0; padding:12px; white-space:pre-wrap; overflow-wrap:anywhere; font:var(--text-xs)/1.5 var(--font-mono); }
 .wp-library-preview img { display:block; max-width:100%; max-height:420px; margin:12px; object-fit:contain; }
 .wp-library-preview > p, .wp-library-preview > div { margin:0; padding:12px; font-size:var(--text-xs); }
-.wp-library-notice { margin:8px 0 0; padding:6px 8px; border-radius:calc(var(--radius) - 2px); background:var(--state-hover); font-size:var(--text-xs); }
+.wp-library-notice { margin:8px 0 0; padding:6px 8px; border-radius:var(--ds-r-md, 8px); background:var(--ds-hover, color-mix(in srgb, var(--foreground) 7.5%, transparent)); font-size:var(--text-xs); }
 .wp-library [role="alert"] button, .wp-library-notice button { border:0; background:transparent; color:inherit; cursor:pointer; text-decoration:underline; }
-@media(max-width:700px) { .wp-library-row { flex-wrap:wrap; } .wp-library-meta { flex-basis:100%; padding-left:0; } .wp-library-preview header { flex-wrap:wrap; } .wp-library-preview header h4 { flex-basis:100%; } }
+:where(:root:has([data-sidebar="panel"][data-vaul-drawer-direction])) .wp-library-row{ flex-wrap:wrap; } :where(:root:has([data-sidebar="panel"][data-vaul-drawer-direction])) .wp-library-meta{ flex-basis:100%; padding-left:0; } :where(:root:has([data-sidebar="panel"][data-vaul-drawer-direction])) .wp-library-preview header{ flex-wrap:wrap; } :where(:root:has([data-sidebar="panel"][data-vaul-drawer-direction])) .wp-library-preview header h4{ flex-basis:100%; }

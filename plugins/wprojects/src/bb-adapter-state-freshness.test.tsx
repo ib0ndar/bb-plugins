@@ -9,7 +9,7 @@ vi.mock('@get-bb/plugin-sdk/app',async original=>({...await original<typeof impo
  useRealtimeConnectionState:()=>sdk.connection,
 }));
 import {appAdapter,useProjectSignalState,useShellData,useShellRpc} from './bb-adapter-app';
-import {aggregateStatusLabel,projectFacts} from './app/project-facts';
+import {projectFacts} from './app/project-facts';
 import {createCoalescer} from './coalesce';
 import {taskRpc} from './server/rpc-tasks';
 import type {ProjectState} from './types';
@@ -120,18 +120,18 @@ it('masks covered counts from a replaced coordinator through refresh failure and
  view.rerender({id:'new',project:'proj_other'});await act(flush);expect(view.result.current.state).toBeNull();
 });
 
-it.each(['disconnected','connecting'])('labels prolonged %s without changing read status and recovers on the existing reconnect event',async connection=>{
+it.each(['disconnected','connecting'])('marks prolonged %s without changing read status and recovers on the existing reconnect event',async connection=>{
  vi.useFakeTimers();const facts={enabled:true,projectId:'proj_test',coordinatorThreadId:'coord',agents:{working:3}};
  sdk.calls.mockResolvedValue(facts);const view=renderHook(()=>useProjectSignalState('coord','proj_test'));await act(flush);
  const calls=sdk.calls.mock.calls.length;sdk.connection=connection;view.rerender();
  await act(async()=>{await vi.advanceTimersByTimeAsync(90000);});
  expect(sdk.calls).toHaveBeenCalledTimes(calls);expect(view.result.current.status).toBe('ready');
- expect(aggregateStatusLabel(view.result.current)).toBe('Task counts may be stale; live updates disconnected.');
+ expect(view.result.current.displayFreshness).toBe('disconnected');
  let resolve!:(x:unknown)=>void;sdk.calls.mockImplementation(()=>new Promise(r=>{resolve=r;}));
  sdk.connection='connected';view.rerender();await act(flush);
- expect(view.result.current.status).toBe('loading');expect(aggregateStatusLabel(view.result.current)).toContain('Updating');
+ expect(view.result.current.status).toBe('loading');
  await act(async()=>{resolve(facts);await flush();});
- expect(view.result.current.status).toBe('ready');expect(aggregateStatusLabel(view.result.current)).toBe('');
+ expect(view.result.current.status).toBe('ready');expect(view.result.current.displayFreshness).toBeFalsy();
 });
 it('does not lend a null-coordinator payload to a newly selected coordinator',async()=>{
  projectFacts.set('proj_test',{status:'ready',state:{enabled:true,projectId:'proj_test',coordinatorThreadId:null,agents:{working:3}} as any});

@@ -2,15 +2,15 @@
 import {afterEach,expect,it,vi} from 'vitest';
 import {act,cleanup,fireEvent,render,screen,waitFor,within} from '@testing-library/react';
 import {Overview} from './Overview';
-import {makeAdapter,makeState,makeThread,makeWorld,withAdapter} from './test-utils';
+import {MERGED_ENV,makeAdapter,makeState,makeThread,makeWorld,withAdapter} from './test-utils';
 import {uiStore} from './store';
 import type {JudgedEnding} from '../thread-turn';
 
 afterEach(()=>{cleanup();uiStore.reset();vi.useRealTimers();});
 
-it('keeps plans in details and closes only a current confirmed finish with complete progress and landed git',async()=>{
+it('shows plan progress as a bar and closes only a current confirmed finish with complete progress and landed git',async()=>{
   const ids=['landed','hold','changed','unfinished','unknown','explicit'];
-  const threads=ids.map(id=>makeThread({id,title:id,parentId:null,latestAttentionAt:22,environmentId:id==='unknown'?undefined:null}));
+  const threads=ids.map(id=>makeThread({id,title:id,parentId:null,latestAttentionAt:22,environmentId:id==='unknown'?undefined:MERGED_ENV}));
   const outcome={outcomeId:'o',threadId:'explicit',kind:'result' as const,summary:'Done',createdAt:20};
   const helper=root('Check',{parentId:'landed'});
   const world=makeWorld({threads:[...threads,helper],state:makeState({turnOutcomes:{explicit:{state:'outcome',running:false,hasAnyOutcome:true,latestWorkTurn:'turn',outcome}}})});
@@ -23,10 +23,10 @@ it('keeps plans in details and closes only a current confirmed finish with compl
   expect(within(finished).getByRole('button',{name:'explicit'})).toBeTruthy();
   expect(within(finished).queryByRole('button',{name:'changed'})).toBeNull();
   const card=within(finished).getByRole('button',{name:'landed'}).closest('article')!;
-  const details=card.querySelector<HTMLElement>('.wp-turn-disclosure')!;
-  expect(within(details).getByRole('button',{name:'Details'}).getAttribute('aria-expanded')).toBe('false');fireEvent.click(within(details).getByText('Details'));
-  expect(within(details).getByRole('button',{name:'Details'}).getAttribute('aria-expanded')).toBe('true');expect(details.querySelector('.wp-row-progress')).toBeTruthy();
-  fireEvent.click(within(finished).getByRole('button',{name:'Resolve landed'}));
+  // Progress is a 2px bar under the title; the steps themselves live in the thread (owner, 2026-12-05).
+  expect(within(card).queryByTestId('row-fold')).toBeNull();expect(card.querySelector('.wp-tr-panel')).toBeNull();
+  expect(Array.from(within(card).getByTestId('row-progress').querySelectorAll('i')).map(i=>i.dataset.status)).toEqual(['completed','completed']);
+  fireEvent.click(within(finished).getByRole('button',{name:'Close merged'}));
   await waitFor(()=>expect(calls.setResolved).toHaveBeenCalledWith('landed',true,world.state?.projectId));
   expect(calls.setResolved).toHaveBeenCalledTimes(1);
 });
@@ -41,12 +41,14 @@ it('opens each question at its asking helper',()=>{
   render(show());
   const section=screen.getByRole('region',{name:'Your turn'});
   expect(within(section).getAllByTestId('thread-card')).toHaveLength(1);
-  fireEvent.click(within(section).getByRole('button',{name:'Answer'}));expect(calls.open).toHaveBeenLastCalledWith('a',expect.anything());
-  fireEvent.click(within(section).getByRole('button',{name:'Review request'}));expect(calls.open).toHaveBeenLastCalledWith('b',expect.anything());
+  // The whole row is the action and lands on the first asking helper; the other question waits in the thread.
+  expect(within(section).queryByTestId('row-action')).toBeNull();expect(within(section).queryByTestId('row-fold')).toBeNull();
+  const row=within(section).getByTestId('row');expect(row.getAttribute('data-thread-id')).toBe('a');
+  fireEvent.click(row);expect(calls.open).toHaveBeenLastCalledWith('a',expect.anything());
 });
 
 const finishedAt=22;
-const root=(id:string,props:Partial<ReturnType<typeof makeThread>>={})=>makeThread({id,title:id,parentId:null,environmentId:null,latestAttentionAt:finishedAt,...props});
+const root=(id:string,props:Partial<ReturnType<typeof makeThread>>={})=>makeThread({id,title:id,parentId:null,environmentId:MERGED_ENV,latestAttentionAt:finishedAt,...props});
 const proof=(id:string)=>({runId:id,messageId:'after-plan',messageRevision:4,planRevision:3,steps:['Verify '+id]});
 const finished=(threads:ReturnType<typeof makeThread>[])=>Object.fromEntries(threads.map(({id})=>[id,{kind:'finished' as const,messageAt:20,attentionAt:finishedAt,completedPlan:proof(id)}]));
 const planRead=(ids:readonly string[],pick:(id:string)=>'completed'|'pending'|'none'=()=> 'none',status:'ready'|'loading'='ready')=>({
@@ -63,12 +65,11 @@ it.each([false,true])('a completed helper never substitutes for the root own pla
   adapter.useThreadPlans=ids=>planRead(ids,id=>id===a.id?'none':'completed');
   const content=()=>withAdapter(adapter,<Overview coordinatorId="coord"/>);
   const {rerender}=render(content());
-  expect(screen.queryByRole('button',{name:'Resolve landed'})).toBeNull();
+  expect(screen.queryByRole('button',{name:'Close merged'})).toBeNull();
   adapter.useJudgedEndings=()=>({status:'ready',data:finished([a])});
   rerender(content());
-  const details=within(screen.getByRole('region',{name:'Finished'})).getByText('Details').closest('details')!;
-  expect(within(details).getByText('2/2')).toBeTruthy();
-  expect(screen.getByRole('button',{name:'Resolve landed'})).toBeTruthy();
+  expect(Array.from(within(screen.getByRole('region',{name:'Finished'})).getByTestId('row-progress').querySelectorAll('i')).map(i=>i.dataset.status)).toEqual(['completed','completed']);
+  expect(screen.getByRole('button',{name:'Close merged'})).toBeTruthy();
 });
 
 it('stops issuing resolves when completed coverage becomes held, even before the fresh pending plan arrives',async()=>{
@@ -81,38 +82,41 @@ it('stops issuing resolves when completed coverage becomes held, even before the
   const {rerender}=render(content());
   let finish!:()=>void;
   calls.setResolved.mockImplementationOnce(()=>new Promise(resolve=>{finish=()=>resolve(undefined);}));
-  fireEvent.click(screen.getByRole('button',{name:'Resolve landed'}));
+  fireEvent.click(screen.getByRole('button',{name:'Close merged'}));
   expect(calls.setResolved).toHaveBeenCalledWith('first',true,world.state?.projectId);
   adapter.useThreadPlans=ids=>planRead(ids,undefined,'loading');
   rerender(content());
   await act(async()=>finish());
-  await waitFor(()=>expect(screen.queryByRole('button',{name:'Resolve landed'})).toBeNull());
+  await waitFor(()=>expect(screen.queryByRole('button',{name:'Close merged'})).toBeNull());
   adapter.useThreadPlans=ids=>planRead(ids,id=>id===b.id?'pending':'none');
   world.marks.first=true;
   rerender(content());
   expect(calls.setResolved.mock.calls).toEqual([['first',true,world.state?.projectId]]);
-  expect(screen.queryByRole('button',{name:'Resolve landed'})).toBeNull();
+  expect(screen.queryByRole('button',{name:'Close merged'})).toBeNull();
 });
 
-it('renders the result-delivery failure in Details when a helper question controls the row',()=>{
+it('keeps a helper question as the row reason and leaves the result-delivery failure to the thread',()=>{
   const a=root('result'),b=root('review',{parentId:a.id,hasPendingInteraction:true});
   const world=makeWorld({threads:[a,b],state:makeState({outcomes:{result:{since:0,taskManaged:true,route:{loop:false,retrying:false,retried:false,failedTwice:false,deliveryFailed:true}}}})});
   const {adapter}=makeAdapter(world);
   adapter.useJudgedEndings=()=>({status:'ready',data:finished([a])});
   render(withAdapter(adapter,<Overview coordinatorId="coord"/>));
   const card=within(screen.getByRole('region',{name:'Your turn'})).getByTestId('thread-card');
-  expect(within(card).getByText('Result not delivered').closest('details')).not.toBeNull();
+  expect(within(card).queryByText(/Result not delivered/)).toBeNull();
+  expect(within(card).getByTestId('row').getAttribute('data-thread-id')).toBe('review');
 });
 
-it('retains an idle background agent in Details without treating the row as Working',()=>{
+it('does not treat a row with an idle background agent as Working',()=>{
   const member=root('waiting',{backgroundAgents:1});
   const {adapter}=makeAdapter(makeWorld({threads:[member]}));
   render(withAdapter(adapter,<Overview coordinatorId="coord"/>));
-  const card=within(screen.getByRole('region',{name:'On hold'})).getByTestId('thread-card');
-  expect(within(card).getByText('Background task still open').closest('details')).not.toBeNull();
+  const hold=screen.getByRole('region',{name:'On hold'});
+  fireEvent.click(within(hold).getByRole('button',{name:/^On hold/}));
+  const card=within(hold).getByTestId('thread-card');
+  expect(card.querySelector('.wp-tr-glyph [data-state=working]')).toBeNull();
 });
 
-it('keeps a same-thread failure reason and skipped continuation in Details next to an owner question',()=>{
+it('keeps the owner question as the reason over a same-thread failure and a skipped continuation',()=>{
   const member=root('blocked',{hasPendingInteraction:true,indicator:'unread-error',indicatorLabel:'Provider rate limit'});
   const world=makeWorld({threads:[member],state:makeState({questions:{blocked:{kind:'user_question',text:'Choose a provider'}}})});
   const {adapter}=makeAdapter(world);
@@ -120,8 +124,8 @@ it('keeps a same-thread failure reason and skipped continuation in Details next 
   render(withAdapter(adapter,<Overview coordinatorId="coord"/>));
   const card=within(screen.getByRole('region',{name:'Your turn'})).getByTestId('thread-card');
   expect(within(card).getByText('Choose a provider')).toBeTruthy();
-  expect(within(card).getByText('Failed · Provider rate limit').closest('details')).not.toBeNull();
-  expect(within(card).getByText('A newer turn replaced the scheduled continuation').closest('details')).not.toBeNull();
+  expect(within(card).getByTestId('row-reason').textContent).toBe('Choose a provider');
+  expect(within(card).queryByTestId('row-fold')).toBeNull();
 });
 
 it('keeps the last countdown still and disables bulk resolution when marks are not verified',()=>{
@@ -130,25 +134,27 @@ it('keeps the last countdown still and disables bulk resolution when marks are n
   const world=makeWorld({threads:[a,b]});
   const {adapter}=makeAdapter(world);
   const dueAt=Date.now()+30_000;
-  adapter.useJudgedEndings=()=>({status:'ready',data:{...finished([b]),countdown:{kind:'scheduled',messageAt:20,attentionAt:finishedAt,dueAt}}});
+  // A Nudger countdown with Now/Stop keeps its seconds on the row; without them the glyph alone says it.
+  adapter.useJudgedEndings=()=>({status:'ready',data:finished([b])});
+  adapter.useContinuations=()=>({data:{countdown:{state:'countdown',dueAt,checkIn:false}},act:async()=>{}});
   adapter.useThreadPlans=ids=>planRead(ids);
   const content=()=>withAdapter(adapter,<Overview coordinatorId="coord"/>);
   const view=render(content());
-  expect(screen.getByRole('button',{name:'Resolve landed'})).toBeTruthy();
+  expect(screen.getByRole('button',{name:'Close merged'})).toBeTruthy();
   act(()=>vi.advanceTimersByTime(10_000));
-  expect(screen.getByText('I’ll continue in 20s')).toBeTruthy();
+  expect(screen.getByText('Continues on its own in 20s')).toBeTruthy();
   world.marksStatus='loading';
   view.rerender(content());
-  expect(screen.queryByRole('button',{name:'Resolve landed'})).toBeNull();
+  expect(screen.queryByRole('button',{name:'Close merged'})).toBeNull();
   act(()=>vi.advanceTimersByTime(30_000));
-  expect(screen.getByText('I’ll continue in 20s')).toBeTruthy();
+  expect(screen.getByText('Continues on its own in 20s')).toBeTruthy();
   world.marksStatus='ready';
   view.rerender(content());
-  expect(screen.getByText('Checking whether the thread continued')).toBeTruthy();
-  expect(screen.getByRole('button',{name:'Resolve landed'})).toBeTruthy();
+  expect(screen.getByText('Checking whether it continued')).toBeTruthy();
+  expect(screen.getByRole('button',{name:'Close merged'})).toBeTruthy();
 });
 
-it('withholds Resolve landed during disconnect and recovery even with ready cached data',()=>{
+it('withholds Close merged during disconnect and recovery even with ready cached data',()=>{
   const thread=root('standalone');
   const {adapter}=makeAdapter(makeWorld({threads:[thread]}));
   adapter.useJudgedEndings=()=>({status:'ready',data:finished([thread])});
@@ -158,44 +164,41 @@ it('withholds Resolve landed during disconnect and recovery even with ready cach
   adapter.useProjectState=(...args)=>({...read(...args),displayFreshness:freshness});
   const content=()=>withAdapter(adapter,<Overview coordinatorId="coord"/>);
   const view=render(content());
-  expect(screen.getByRole('button',{name:'Resolve landed'})).toBeTruthy();
+  expect(screen.getByRole('button',{name:'Close merged'})).toBeTruthy();
   freshness='disconnected';view.rerender(content());
-  expect(screen.getByText("Couldn't refresh threads")).toBeTruthy();
-  expect(screen.queryByRole('button',{name:'Resolve landed'})).toBeNull();
+  expect(screen.getByText("Couldn’t refresh. Showing the last known state.")).toBeTruthy();
+  expect(screen.queryByRole('button',{name:'Close merged'})).toBeNull();
   freshness='recovering';view.rerender(content());
-  expect(screen.queryByRole('button',{name:'Resolve landed'})).toBeNull();
+  expect(screen.queryByRole('button',{name:'Close merged'})).toBeNull();
   freshness=undefined;view.rerender(content());
-  expect(screen.getByRole('button',{name:'Resolve landed'})).toBeTruthy();
+  expect(screen.getByRole('button',{name:'Close merged'})).toBeTruthy();
 });
 
 it.each([
-  ['unconfirmed','Continuation unconfirmed after restart','Check thread'],
-  ['exhausted','Paused after repeated attempts','Review thread'],
-] as const)('keeps the %s check and its chat action in Details when failure is primary',(kind,reason,action)=>{
+  ['unconfirmed','Continuation unconfirmed after restart'],
+  ['exhausted','Paused after repeated attempts'],
+] as const)('keeps failure primary over the %s check and opens the thread from the row',(kind,reason)=>{
   const thread=root('collision',{status:'error'});
   const {adapter,calls}=makeAdapter(makeWorld({threads:[thread]}));
   adapter.useJudgedEndings=()=>({status:'ready',data:{[thread.id]:{kind,attentionAt:finishedAt,messageAt:20}}});
   render(withAdapter(adapter,<Overview coordinatorId="coord"/>));
   const card=within(screen.getByRole('region',{name:'Your turn'})).getByTestId('thread-card');
-  expect(within(card).getByText('Failed').closest('details')).toBeNull();
-  const details=within(card).getByText('Details').closest('details')!;
-  fireEvent.click(within(details).getByText('Details'));
-  expect(within(details).getByText(reason)).toBeTruthy();
-  fireEvent.click(within(details).getByRole('button',{name:action}));
+  expect(within(card).getByTestId('row-reason').textContent).toBe('Stopped with an error');
+  expect(within(card).queryByText(reason)).toBeNull();
+  fireEvent.click(within(card).getByTestId('row'));
   expect(calls.open).toHaveBeenCalledWith(thread.id,expect.anything());
 });
 
-it('keeps a helper request primary and exposes the parent restart check through Details',()=>{
+it('keeps a helper request primary and opens the asking helper from the row',()=>{
   const parent=root('parent'), helper=root('helper',{parentId:'parent',hasPendingInteraction:true});
   const world=makeWorld({threads:[parent,helper],state:makeState({questions:{helper:{kind:'user_question',text:'Approve this follow-up?'}}})});
   const {adapter,calls}=makeAdapter(world);
   adapter.useJudgedEndings=()=>({status:'ready',data:{parent:{kind:'unconfirmed',messageAt:20,attentionAt:finishedAt}}});
   render(withAdapter(adapter,<Overview coordinatorId="coord"/>));
   const card=within(screen.getByRole('region',{name:'Your turn'})).getByTestId('thread-card');
-  expect(within(card).getByText(/Approve this follow-up/).closest('details')).toBeNull();
-  const details=within(card).getByRole('button',{name:'Details',expanded:false});
-  fireEvent.click(details);
-  expect(within(card).getByText('Continuation unconfirmed after restart').closest('details')?.open).toBe(true);
-  fireEvent.click(within(card).getByRole('button',{name:'Check thread'}));
-  expect(calls.open).toHaveBeenLastCalledWith('parent',expect.anything());
+  expect(within(card).getByTestId('row-reason').textContent).toContain('Approve this follow-up');
+  expect(within(card).getByTestId('row').getAttribute('data-thread-id')).toBe('helper');
+  expect(within(card).queryByText('Continuation unconfirmed after restart')).toBeNull();
+  fireEvent.click(within(card).getByTestId('row'));
+  expect(calls.open).toHaveBeenLastCalledWith('helper',expect.anything());
 });

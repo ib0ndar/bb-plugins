@@ -1,11 +1,7 @@
-/* Models page: bb tokens first (--border, --muted-foreground, --accent, --destructive, --primary, --ring); the status
- * colours have no bb token, so they carry the picked mockup's values as fallbacks. */
+/* Models page: sizes, radii and type come from the design tokens (plugins/design/DESIGN.md); colours come from bb's
+ * theme variables. A public plugin cannot import a sibling plugin's file (a git install sparse-checks out this folder
+ * only), so each token carries its desktop value as a fallback; the installed design plugin supplies the live value. */
 .mdl-page {
-  --mdl-warn: var(--warning, #f5b042);
-  --mdl-ok: var(--success, #4cc38a);
-  --mdl-info: var(--info, #6ea8fe);
-  --mdl-bad: var(--destructive, #ff6b6b);
-  --mdl-card: var(--card, transparent);
   display: flex;
   flex-direction: column;
   gap: 0.75rem;
@@ -49,23 +45,28 @@
   align-items: center;
 }
 .mdl-scope select {
-  background: var(--mdl-card);
+  background: var(--card);
   border: 1px solid var(--border);
-  border-radius: 0.4rem;
+  border-radius: var(--ds-r-sm, 6px);
   padding: 0.25rem 0.5rem;
   color: inherit;
 }
 .mdl-btn {
-  background: var(--mdl-card);
+  background: var(--card);
   border: 1px solid var(--border);
-  border-radius: 0.4rem;
+  border-radius: var(--ds-r-sm, 6px);
   padding: 0.25rem 0.65rem;
   cursor: pointer;
   color: inherit;
   white-space: nowrap;
 }
-.mdl-btn:hover:not(:disabled) {
-  background: var(--accent);
+@media (hover: hover) {
+  .mdl-btn:hover:not(:disabled) {
+    background: var(
+      --ds-hover,
+      color-mix(in srgb, var(--foreground) 7.5%, transparent)
+    );
+  }
 }
 .mdl-btn.sm {
   padding: 0.1rem 0.5rem;
@@ -99,7 +100,7 @@
   align-items: center;
   gap: 0.3rem;
   border: 1px solid var(--border);
-  border-radius: 999px;
+  border-radius: var(--ds-r-full, 999px);
   padding: 0 0.5rem;
   height: 1.25rem;
   font-size: 0.72rem;
@@ -108,18 +109,18 @@
   margin-right: 0.2rem;
 }
 .mdl-chip.warn {
-  color: var(--mdl-warn);
-  border-color: color-mix(in srgb, var(--mdl-warn) 40%, transparent);
-  background: color-mix(in srgb, var(--mdl-warn) 10%, transparent);
+  color: var(--warning);
+  border-color: color-mix(in srgb, var(--warning) 40%, transparent);
+  background: color-mix(in srgb, var(--warning) 10%, transparent);
 }
 .mdl-chip.bad {
-  color: var(--mdl-bad);
-  border-color: color-mix(in srgb, var(--mdl-bad) 40%, transparent);
-  background: color-mix(in srgb, var(--mdl-bad) 10%, transparent);
+  color: var(--destructive);
+  border-color: color-mix(in srgb, var(--destructive) 40%, transparent);
+  background: color-mix(in srgb, var(--destructive) 10%, transparent);
 }
 .mdl-chip.ok {
-  color: var(--mdl-ok);
-  border-color: color-mix(in srgb, var(--mdl-ok) 35%, transparent);
+  color: var(--success);
+  border-color: color-mix(in srgb, var(--success) 35%, transparent);
 }
 .mdl-dot {
   width: 0.45rem;
@@ -130,36 +131,36 @@
   flex: none;
 }
 .mdl-dot.ok {
-  color: var(--mdl-ok);
+  color: var(--success);
 }
 .mdl-dot.warn {
-  color: var(--mdl-warn);
+  color: var(--warning);
 }
 .mdl-dot.bad {
-  color: var(--mdl-bad);
+  color: var(--destructive);
 }
 .mdl-dot.mut {
   color: var(--muted-foreground);
   opacity: 0.6;
 }
 .mdl-warn-text {
-  color: var(--mdl-warn);
+  color: var(--warning);
 }
 .mdl-bad-text {
-  color: var(--mdl-bad);
+  color: var(--destructive);
 }
 .mdl-banner {
   display: flex;
   gap: 0.6rem;
-  border: 1px solid color-mix(in srgb, var(--mdl-info) 30%, transparent);
-  background: color-mix(in srgb, var(--mdl-info) 9%, transparent);
-  border-radius: 0.5rem;
+  border: 1px solid color-mix(in srgb, var(--primary) 30%, transparent);
+  background: color-mix(in srgb, var(--primary) 9%, transparent);
+  border-radius: var(--ds-r-md, 8px);
   padding: 0.5rem 0.75rem;
 }
 .mdl-warnbox {
-  border: 1px solid color-mix(in srgb, var(--mdl-warn) 40%, transparent);
-  background: color-mix(in srgb, var(--mdl-warn) 10%, transparent);
-  border-radius: 0.5rem;
+  border: 1px solid color-mix(in srgb, var(--warning) 40%, transparent);
+  background: color-mix(in srgb, var(--warning) 10%, transparent);
+  border-radius: var(--ds-r-md, 8px);
   padding: 0.5rem 0.65rem;
   display: flex;
   flex-direction: column;
@@ -179,10 +180,10 @@
   gap: 0.5rem;
 }
 .mdl-attn {
-  border: 1px solid color-mix(in srgb, var(--mdl-warn) 40%, transparent);
-  border-radius: 0.6rem;
+  border: 1px solid color-mix(in srgb, var(--warning) 40%, transparent);
+  border-radius: var(--ds-r-lg, 10px);
   overflow: hidden;
-  background: var(--mdl-card);
+  background: var(--card);
 }
 .mdl-ah {
   padding: 0.5rem 0.85rem;
@@ -190,7 +191,7 @@
   gap: 0.5rem;
   align-items: center;
   border-bottom: 1px solid var(--border);
-  background: color-mix(in srgb, var(--mdl-warn) 10%, transparent);
+  background: color-mix(in srgb, var(--warning) 10%, transparent);
 }
 .mdl-it {
   display: flex;
@@ -290,21 +291,29 @@
 .mdl-row {
   cursor: pointer;
 }
-.mdl-row:hover td {
-  background: var(--accent);
+@media (hover: hover) {
+  .mdl-row:not(.mdl-sel):hover td {
+    background: var(
+      --ds-hover,
+      color-mix(in srgb, var(--foreground) 7.5%, transparent)
+    );
+  }
 }
 .mdl-row.mdl-sel td {
-  background: var(--accent);
+  background: var(
+    --ds-selected,
+    color-mix(in srgb, var(--foreground) 15%, transparent)
+  );
 }
 .mdl-row.mdl-sel td:first-child {
   box-shadow: inset 2px 0 0 currentColor;
 }
 .mdl-row.mdl-ex td,
 .mdl-exr td {
-  background: color-mix(in srgb, var(--mdl-warn) 6%, transparent);
+  background: color-mix(in srgb, var(--warning) 6%, transparent);
 }
 .mdl-exr td {
-  color: var(--mdl-warn);
+  color: var(--warning);
   white-space: normal;
   padding-top: 0;
   padding-left: 1.5rem;
@@ -313,8 +322,8 @@
   width: 25rem;
   flex: none;
   border: 1px solid var(--border);
-  background: var(--mdl-card);
-  border-radius: 0.6rem;
+  background: var(--card);
+  border-radius: var(--ds-r-lg, 10px);
   padding: 0.85rem 1rem;
   position: sticky;
   top: 0;
@@ -355,12 +364,12 @@
 }
 .mdl-prow {
   border: 1px solid var(--border);
-  border-radius: 0.6rem;
-  background: var(--mdl-card);
+  border-radius: var(--ds-r-lg, 10px);
+  background: var(--card);
   margin-top: 0.5rem;
 }
 .mdl-prow.bad {
-  border-color: color-mix(in srgb, var(--mdl-bad) 35%, transparent);
+  border-color: color-mix(in srgb, var(--destructive) 35%, transparent);
 }
 .mdl-hd {
   display: flex;
@@ -406,7 +415,7 @@
 .mdl-dialog {
   background: var(--background);
   border: 1px solid var(--border);
-  border-radius: 0.6rem;
+  border-radius: var(--ds-r-xl, 14px);
   max-width: 55rem;
   width: 100%;
   max-height: 92%;
@@ -442,9 +451,9 @@
 .mdl-page input,
 .mdl-page select,
 .mdl-page textarea {
-  background: var(--mdl-card);
+  background: var(--card);
   border: 1px solid var(--border);
-  border-radius: 0.4rem;
+  border-radius: var(--ds-r-sm, 6px);
   padding: 0.25rem 0.5rem;
   color: inherit;
   font: inherit;
@@ -492,7 +501,7 @@
 .mdl-checks {
   grid-column: 1 / -1;
   border: 1px solid var(--border);
-  border-radius: 0.4rem;
+  border-radius: var(--ds-r-sm, 6px);
   display: flex;
   flex-wrap: wrap;
   gap: 0.35rem 0.9rem;
@@ -503,19 +512,19 @@
   gap: 0.6rem;
   align-items: center;
   border: 1px solid var(--border);
-  border-radius: 0.6rem;
+  border-radius: var(--ds-r-lg, 10px);
   padding: 0.5rem 0.75rem;
 }
 .mdl-notice.bad {
-  border-color: color-mix(in srgb, var(--mdl-bad) 45%, transparent);
-  color: var(--mdl-bad);
+  border-color: color-mix(in srgb, var(--destructive) 45%, transparent);
+  color: var(--destructive);
 }
 .mdl-pre {
   max-height: 18rem;
   margin: 0;
   padding: 0.5rem;
   border: 1px solid var(--border);
-  border-radius: 0.4rem;
+  border-radius: var(--ds-r-sm, 6px);
   white-space: pre-wrap;
 }
 .mdl-confirm {
@@ -566,7 +575,7 @@
   overflow-x: auto;
   max-width: 100%;
 }
-@media (max-width: 600px) {
+@media (max-width: 767.98px) and (pointer: coarse) {
   .mdl-conflicts thead {
     display: none;
   }

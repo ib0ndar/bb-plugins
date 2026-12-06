@@ -92,3 +92,11 @@ it('renders the setup card in an empty project instead of a composer',()=>{
  state.project.coordinatorStatus='none';state.project.coordinatorId=null;const {container}=render(<ProjectPage projectId="proj_test" view="chat"/>);
  expect(screen.getByTestId('project-setup').classList.contains('wp-list-state')).toBe(true);expect(screen.getByRole('button',{name:'Start Project chat'})).toBeTruthy();expect(container.querySelector('textarea,[contenteditable="true"]')).toBeNull();expect(state.open).not.toHaveBeenCalled();
 });
+
+it('tells the owner a project is off in the board\'s words, with the button and no command',()=>{
+ state.project.enabled=false;const {container}=render(<ProjectPage projectId="proj_test" view="chat"/>);
+ expect(screen.getByRole('heading',{name:'WProjects is off for this project'})).toBeTruthy();
+ expect(screen.getByText('Tasks can’t start here until WProjects is turned on for this project.')).toBeTruthy();
+ expect(screen.getByRole('button',{name:'Use this project'})).toBeTruthy();
+ expect(container.textContent).not.toMatch(/bb wprojects|proj_test/);expect(container.querySelector('code')).toBeNull();
+});

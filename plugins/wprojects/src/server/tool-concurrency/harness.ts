@@ -9,6 +9,7 @@ import {activeCommit,assertHostIo} from '../commit-context';
 import {registeredToolDriver} from './registered-tools';
 import {KV_KEYS,TOOL_NAMES,type ThreadMetadata,type ServerAdapter,type ThreadInfo,type ThreadRow} from '../../types';
 import {ThreadIndex} from '../thread-index';
+import {SettledReads} from '../settled-reads';
 import {OUTCOME_PREFIXES as P,outcomeKey} from '../outcomes';
 import {authorityFence,type Fence} from '../authority-fence';
 import {config,stats} from './config';
@@ -139,6 +140,12 @@ export async function simulate(options:SimulationOptions={}) {
    const id=args[0] as string;
    let job=observation.get(id);if(!job){job=read(...args);observation.set(id,job);}return job;
   };
+ }
+ // Daily-scale boards keep the production adapter's settled reads: its KV writes and deletes go through them.
+ if(options.dailyScale){
+  const settled=f.a.settled=new SettledReads(),set=f.a.kvSet,remove=f.a.kvDelete;
+  f.a.kvSet=(key,value)=>settled.write(key,()=>set(key,value),value);
+  f.a.kvDelete=key=>settled.write(key,()=>remove(key));
  }
  const observe=<T,>(read:()=>Promise<T>)=>{
   const call=calls.find(c=>c.id===context.getStore()?.id);if(call)call.observation=true;

@@ -1,4 +1,5 @@
 import {ownerActivityFromEvents} from './server/owner-activity';
+import { serviceInput } from './server/service-input';
 import {collectStateBoundary} from './server/state-boundary';
 import {STATE_READ_CALLERS,STATE_RECOVERY_CAUSES} from './state-read-caller';
 import {createStateDirtyCounts,STATE_DIRTY_WINDOW_MS} from './server/state-dirty';
@@ -33,6 +34,7 @@ import { t as viewText } from "./app/strings";
 import { activityFromEvents, createActivityReader } from './server/agent-activity';
 import { routeViewSchema, waitingStateFields, agentCountsSchema, runningSlotsSchema } from "./shell-contract";
 import { readBatches } from "./server/read-batches";
+import { createPlanCache, PLAN_NEUTRAL_CHANGES } from "./server/plan-cache";
 import { recoveryCheckpoint } from "./server/maintenance";
 import { BACKGROUND_QUIET_WINDOW_MS, BackgroundActivityTracker, hasFreshBackgroundWork } from './background-activity';
 import { RpcRefusal, jsonResult } from './server/rpc-refusal';
@@ -733,7 +735,9 @@ function createThreadReads(bb: BbPluginApi) {
 
 // Coalesces bursts of state-change signals into one extra round per window.
 type CatalogSignal=import('./types').CatalogSignal;
-function createStatePublisher(bb: BbPluginApi, enabled:(id:string)=>boolean, row:(id:string,fresh?:boolean)=>Promise<{projectId:string}|null|undefined>,projects:()=>readonly string[],catalogChanged?:(kind:CatalogSignal)=>void,catalogOpen:()=>boolean=()=>true,onHint?:(kind:CatalogSignal)=>void) {
+/** The plan cache's side of the state bridge: the same host signals drop kept plans; a working bridge enables keeping. */
+type PlanSignals={invalidate(threadId:string):void;enable():void};
+function createStatePublisher(bb: BbPluginApi, enabled:(id:string)=>boolean, row:(id:string,fresh?:boolean)=>Promise<{projectId:string}|null|undefined>,projects:()=>readonly string[],catalogChanged?:(kind:CatalogSignal)=>void,catalogOpen:()=>boolean=()=>true,onHint?:(kind:CatalogSignal)=>void,plans?:PlanSignals) {
   const dirty=createStateDirtyCounts(line=>bb.log.info(line));
   const dirtyTimer=setInterval(()=>dirty.flush(),STATE_DIRTY_WINDOW_MS);dirtyTimer.unref?.();
   bb.onDispose(()=>clearInterval(dirtyTimer));
@@ -748,7 +752,10 @@ function createStatePublisher(bb: BbPluginApi, enabled:(id:string)=>boolean, row
     window.timer.unref?.();
     publishWindows.set(projectId, window);
   };
+  // Kept display state (README § Kept display state): every signal is a new generation of its project ('' = every project).
+  const generations=new Map<string,number>();let everyProject=0;
   const publishStateChanged = (projectId: string, source:'publish'|'interaction'='publish',kind?:import('./server/state-dirty').StateChangeKind) => {
+    if(projectId)generations.set(projectId,(generations.get(projectId)??0)+1);else everyProject++;
     dirty.count(projectId,source,kind);
     const open = publishWindows.get(projectId);
     if (open) { open.again = true; return; }
@@ -758,21 +765,22 @@ function createStatePublisher(bb: BbPluginApi, enabled:(id:string)=>boolean, row
   const signal=(id:string,kind:import('./server/state-dirty').StateChangeKind)=>{if(active&&enabled(id))publishStateChanged(id,kind==='interaction'?'interaction':'publish',kind);};
   const signalThread=(id:string,kind:import('./server/state-dirty').StateChangeKind,fresh=false)=>{void row(id,fresh).then(thread=>{if(thread)signal(thread.projectId,kind);}).catch(()=>bb.log.debug('WProjects state signal: thread unavailable'));};
   for(const [event,kind] of [['thread.created','created'],['thread.active','active'],['thread.idle','idle'],['thread.failed','failed'],['thread.archived','archived'],['thread.unarchived','unarchived'],['thread.deleted','deleted'],['experimental_thread.parentChanged','parent']] as const)
-    bb.events.on(event,({thread})=>signal(thread.projectId,kind));
+    bb.events.on(event,({thread})=>{plans?.invalidate(thread.id);signal(thread.projectId,kind);});
   for(const [event,kind] of [['message.queued','queued'],['message.dispatched','dispatched'],['message.cancelled','cancelled']] as const)
     bb.events.on(event,({entry})=>signalThread(entry.threadId,kind));
-  bb.events.on('interaction.pending',({thread})=>signal(thread.projectId,'interaction'));
+  bb.events.on('interaction.pending',({thread})=>{plans?.invalidate(thread.id);signal(thread.projectId,'interaction');});
   const stops:Array<()=>void>=[];
   try {stops.push(bb.sdk.subscribe({event:'thread:changed',callback:event=>{
-    // Filter the high-volume appended-event stream before any identity lookup.
+    // Filter the high-volume appended-event stream before any identity lookup; a plan only drops its own kept view.
     if(!event.id)return;
+    if(event.changes.some(kind=>!PLAN_NEUTRAL_CHANGES.has(kind)))plans?.invalidate(event.id);
     const readState=event.changes.includes('read-state-changed');
     const changedRow=readState||event.changes.includes('title-changed')||event.changes.includes('environment-changed');
     if(event.changes.includes('interactions-changed'))signalThread(event.id,'interaction',changedRow);
     else if(event.changes.includes('title-changed'))signalThread(event.id,'title',true);
     else if(event.changes.includes('environment-changed'))signalThread(event.id,'environment',true);
     else if(readState)signalThread(event.id,'read-state',true);
-  }}));}catch{bb.log.warn('wprojects-state-bridge unavailable kind=thread-changed');}
+  }}));plans?.enable();}catch{bb.log.warn('wprojects-state-bridge unavailable kind=thread-changed');}
   // The receiver unloads before this adapter's dispose hook runs (hooks run in reverse): `catalogOpen` ends host lookups then.
   const live=()=>active&&catalogOpen();
   const hints=(kind:CatalogSignal)=>{if(!live())return;onHint?.(kind);if(catalogChanged){catalogChanged(kind);return;}for(const id of projects())if(enabled(id))publishStateChanged(id);};
@@ -807,7 +815,11 @@ function createStatePublisher(bb: BbPluginApi, enabled:(id:string)=>boolean, row
   for(const name of ['thread.archived','thread.unarchived','thread.deleted','experimental_thread.parentChanged'] as const) bb.events.on(name,({thread})=>bb.realtime.publish('board-archive',{projectId:thread.projectId}));
   bb.onDispose(()=>{active=false;for(const stop of stops)stop();});
   bb.onDispose(() => { for (const window of publishWindows.values()) clearTimeout(window.timer); publishWindows.clear(); });
-  return publishStateChanged;
+  return Object.assign(publishStateChanged,{
+    generation:(projectId:string)=>everyProject+(generations.get(projectId)??0),
+    // A kept state replaced by a newer one: views re-read; no new generation, so the re-read is served kept.
+    announce:(projectId:string)=>{const open=publishWindows.get(projectId);if(open){open.again=true;return;}publishNow(projectId);openPublishWindow(projectId);},
+  });
 }
 
 type OpsKeys = "withProviderCatalog" | "prepareHostWrite" | "providerCatalog" | "models" | "spawnChild" | "threadGraph" | "threadStorageSupported" | "threadStorageRoot" | "listRootThreads" | "rootThread" | "listLiveThreads";
@@ -1154,10 +1166,22 @@ export const NAMED_ROW_CONCURRENCY = 4;
 export const createServerAdapter: CreateServerAdapter = (bb, stateEnabled=()=>true,stateProjects=()=>[],catalogChanged,catalogOpen): ServerAdapter => {
   bb = hostBoundary(bb); // R2: SDK calls inside a scheduler commit throw HostIoInCommit.
   const { index, getThread, getThreadIdentity, threadRow, isDescendant, listChildren, listChildFacts, readIdleSignals, listingPass, outsideListingPass, observationPass, rowPass, passRow, freshPassRow, isSnapshot, completedTurn: turnOf, clearExecutionDefaults } = createThreadReads(bb);
+  // Plan reads (README § Plan reads): kept per thread until a host signal names it.
+  const planCache=createPlanCache(async(threadIds:readonly string[])=>{
+    const response:NativePlanResponse={plans:{},errors:{}};
+    await readBatches(threadIds,async threadId=>{
+      try{
+        const [head,pending]=await Promise.all([bb.sdk.threads.experimental_headState({threadId}),bb.sdk.threads.interactions.list({threadId})]);
+        response.plans[threadId]=todoPlanView(threadId,head.pendingTodos,pending.map(r=>r.id));
+      }catch{response.errors[threadId]='plan-unavailable';}
+    },8);
+    return response;
+  });
+  bb.onDispose(()=>planCache.clear());
   const publishStateChanged = createStatePublisher(bb,stateEnabled,async(id,fresh)=>{
     if(fresh){const row=await hostRow(bb,id);if(row)index.apply(row);else index.drop(id);}
     return threadRow(id);
-  },stateProjects,catalogChanged,catalogOpen,kind=>{if(kind==='config')clearExecutionDefaults();});
+  },stateProjects,catalogChanged,catalogOpen,kind=>{if(kind==='config')clearExecutionDefaults();},planCache);
   const ownerQuestions=(threadId:string)=>readOwnerQuestions(async()=>{
     const requests=await bb.sdk.threads.interactions.list({threadId});
     const request=requests[0],question=request&&nativeQuestion(request.payload);
@@ -1371,17 +1395,10 @@ export const createServerAdapter: CreateServerAdapter = (bb, stateEnabled=()=>tr
     },
     settled: settledReadsOf(bb),
     // Stock has no plan history: an active thread's `pendingTodos` (null otherwise) and its pending interactions, read on demand (L7).
-    async readThreadPlans(threadIds) {
-      const response:NativePlanResponse={plans:{},errors:{}};
-      await readBatches(threadIds,async threadId=>{
-        try{
-          const [head,pending]=await Promise.all([bb.sdk.threads.experimental_headState({threadId}),bb.sdk.threads.interactions.list({threadId})]);
-          response.plans[threadId]=todoPlanView(threadId,head.pendingTodos,pending.map(r=>r.id));
-        }catch{response.errors[threadId]='plan-unavailable';}
-      },8);
-      return response;
-    },
+    readThreadPlans:threadIds=>planCache.read(threadIds) as Promise<NativePlanResponse>,
     deliveryLog:message=>bb.log.info(message),
+    stateGeneration:projectId=>publishStateChanged.generation(projectId),
+    announceState:projectId=>publishStateChanged.announce(projectId),
     getThread, getThreadIdentity, threadRow, isDescendant, listChildren, listChildFacts, listingPass, outsideListingPass, rowPass,
     completedTurn: turnOf,
     outcomeHost, outcomeHead, displayOutcomeHost,
@@ -1396,7 +1413,7 @@ export const createServerAdapter: CreateServerAdapter = (bb, stateEnabled=()=>tr
       probe:probeOnce,
       async send(s,beforeSend,fence){
         if(s.payload===undefined)throw Object.assign(Error('Delivery payload already dropped'),{notSent:true});
-        const result=await sendPluginBound({threadId:s.target,input:input(s.payload),reason:s.reason,...(s.sender?{senderThreadId:s.sender}:{}),deliveryId:s.key},beforeSend,fence);
+        const result=await sendPluginBound({threadId:s.target,input:serviceInput(s.payload),reason:s.reason,...(s.sender?{senderThreadId:s.sender}:{}),deliveryId:s.key},beforeSend,fence);
         return result.delivery==='queued'?{queuedId:result.queuedMessage.id}:{};
       },
     },

@@ -25,6 +25,8 @@ it.each([4,1000])('daily-shape public sweep, direction report and board retain t
  // actual errors; read-replay compares them rather than assuming pre-A errors.
  if(process.env.H0_BEFORE!=='1')expect(receipt.tools['sweep:tasksBoard']!.activeErrors).toBe(1);
  if(process.env.H0_BEFORE!=='1')expect(boards.slice(1).every(c=>(c.outcomeReplays??0)===0)).toBe(true);
+ // Once a board completes, its 328 archived helpers keep their marks: later boards read the 79 live idle ones (+2 roots).
+ if(process.env.H0_BEFORE!=='1')expect(boards.slice(2).map(c=>c.helperCosts?.receipt?.calls)).toEqual(Array(boards.length-2).fill(81));
  if(process.env.H0_BEFORE!=='1'){
   expect(boards[0]!.error).toContain('Open stages: tasksBoard.read, tasksBoard.helperProgress');
   expect(boards.slice(1).every(c=>!c.error)).toBe(true);

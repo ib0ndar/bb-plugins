@@ -5,7 +5,7 @@ type Listener = () => void;
 type DisplayGroup = import('../thread-turn').TurnGroup | ThreadGroup | 'pinned' | 'unread' | 'stoppedEarly' | 'finished';
 
 export interface UiState {
-  /** Explicit collapse choices; Resolved and Quiet start collapsed. */
+  /** Explicit collapse choices; Resolved, Quiet and the board's On hold start collapsed. */
   legendOpen?: boolean;
   expanded?: readonly string[];
   collapsed: Readonly<Partial<Record<DisplayGroup, boolean>>>;
@@ -15,7 +15,7 @@ export interface UiState {
 export const initialUiState: UiState = { collapsed: {}, pages: {} };
 
 export function isCollapsed(state: UiState, group: DisplayGroup): boolean {
-  return state.collapsed[group] ?? (group === "resolved" || group === "quiet");
+  return state.collapsed[group] ?? (group === "resolved" || group === "quiet" || group === "On hold");
 }
 
 export function createUiStore(initial: UiState = initialUiState) {

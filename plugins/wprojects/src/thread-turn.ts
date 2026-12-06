@@ -1,5 +1,6 @@
 import type { EnabledProjectState, ProjectThread } from './types';
-import { finishedOutcome } from './server/work-outcome-view';
+import { finishedOutcome, ownerSummary } from './server/work-outcome-view';
+import { ownAsking, ownWorking } from './working';
 
 export type ChatMark = 'needsYou' | 'failed' | 'working' | 'finished' | 'unread';
 export type TurnGroup = 'Your turn' | 'Continuing without you' | 'On hold' | 'Finished';
@@ -39,8 +40,26 @@ export function eligibleJudgedThreadIds(threads: readonly ProjectThread[]): stri
 
 const withSummary = (label: string, summary?: string | null): string => summary ? `${label} · ${summary}` : label;
 
-/** Both views classify the same thread. Its unread clock belongs to the host. */
-export function threadTurn(thread: ProjectThread, state?: EnabledProjectState, judged?: JudgedEnding, now = Date.now()): TurnFact {
+/** Known failure causes in plain words. The raw error stays in the task's own chat. */
+const CAUSES: readonly [RegExp, string][] = [
+  [/rate[ _-]?limit|too many requests|\b429\b|quota|usage limit/i, 'the provider’s rate limit was reached'],
+  [/unauthori[sz]ed|forbidden|\b40[13]\b|invalid (api )?key|api key|credential|auth(entication|orization)? (failed|error|expired|required)|(token|session|login) (expired|revoked)|not logged in|log ?in again/i, 'access was lost'],
+  [/model[^.\n]{0,40}(not found|unavailable|not available|does ?n[o’']t exist|not supported|unsupported|deprecated|retired)|(unknown|invalid|unsupported) model|no such model/i, 'the model is unavailable'],
+];
+export function failureCause(raw?: string | null): string | undefined {
+  return raw ? CAUSES.find(([pattern]) => pattern.test(raw))?.[1] : undefined;
+}
+/** "Stopped · cause", "Stopped twice · cause", or the error with no cause named. A host error label is
+ *  never shown raw; a failure the task reported itself is written for the owner, so it is its own cause. */
+export function failureReason(raw: string | null | undefined, twice = false, reported?: string): string {
+  const cause = failureCause(raw) ?? (reported ? failureCause(reported) ?? ownerSummary(reported) : undefined);
+  return cause ? `${twice ? 'Stopped twice' : 'Stopped'} · ${cause}` : twice ? 'Stopped twice with an error' : 'Stopped with an error';
+}
+
+/** Both views classify the same thread. Its unread clock belongs to the host.
+ * `subtree` holds `workingIds`/`askingIds(...).has(id)` where a view rolls descendants into this thread (the sidebar);
+ * without it only the thread's own state counts (the board shows descendants as their own details). */
+export function threadTurn(thread: ProjectThread, state?: EnabledProjectState, judged?: JudgedEnding, now = Date.now(), subtree?: {working: boolean; asking: boolean}): TurnFact {
   const {id} = thread;
   const question = state?.questions?.[id];
   const route = state?.outcomes?.[id]?.route;
@@ -50,37 +69,39 @@ export function threadTurn(thread: ProjectThread, state?: EnabledProjectState, j
   const failure = !route?.retrying && thread.status !== 'active' &&
     (thread.status === 'error' || thread.hasCurrentFailure || thread.indicator === 'unread-error' ||
       thread.queuedWork === 'failed' || reported?.kind === 'failure')
-    ? withSummary(route?.failedTwice ? 'Failed again' : 'Failed', reported?.kind === 'failure' ? reported.summary : thread.indicatorLabel)
+    ? failureReason(thread.indicatorLabel, route?.failedTwice, reported?.kind === 'failure' ? reported.summary : undefined)
     : null;
   const withDetails = (fact: TurnFact, secondary?: string | null): TurnFact => {
     const details = [...(ending?.details ?? []), ...(secondary ? [secondary] : [])];
     return details.length ? {...fact,details} : fact;
   };
-  const followUp = ending?.kind === 'exhausted' ? {reason:'Paused after repeated attempts',action:'Review thread'}
-    : ending?.kind === 'unconfirmed' ? {reason:'Continuation unconfirmed after restart',action:'Check thread'}
+  const followUp = ending?.kind === 'exhausted' ? {reason:'Paused after repeated attempts',action:'Open'}
+    : ending?.kind === 'unconfirmed' ? {reason:'Continuation unconfirmed after restart',action:'Open'}
     : undefined;
-  const mine = (reason: string, action = 'Open chat'): TurnFact => withDetails({group:'Your turn', mark:'needsYou', reason, action, ...(followUp ? {followUp} : {})},failure);
+  const mine = (reason: string, action = 'Open'): TurnFact => withDetails({group:'Your turn', mark:'needsYou', reason, action, ...(followUp ? {followUp} : {})},failure);
   const continuing = (reason: string, mark: ChatMark | null = unread): TurnFact =>
-    withDetails({group:'Continuing without you', mark, reason, action:'Open chat'});
+    withDetails({group:'Continuing without you', mark, reason, action:'Open'});
   const held = (reason: string, secondary?: string): TurnFact =>
-    withDetails({group:'On hold', mark:unread, reason, action:'Open chat'},secondary);
+    withDetails({group:'On hold', mark:unread, reason, action:'Open'},secondary);
 
-  if (thread.hasPendingInteraction || thread.indicator === 'waiting-for-input') {
-    if (question?.kind === 'approval') return mine('Approval requested', 'Review request');
-    return mine(question?.text ?? 'Your decision is needed', question ? 'Answer' : 'Open chat');
+  if (ownAsking(thread)) {
+    if (question?.kind === 'approval') return mine('Approval requested', 'Review');
+    return mine(question?.text ?? 'Your decision is needed', question ? 'Answer' : 'Open');
   }
-  if (state?.turnOutcomes?.[id]?.outcome?.next === 'owner' && reported?.kind === 'result') return mine('Review the result', 'Open result');
+  if (state?.turnOutcomes?.[id]?.outcome?.next === 'owner' && reported?.kind === 'result') return mine(withSummary('Review the result',ownerSummary(reported.summary)), 'Open result');
   if (ending?.kind === 'request') return mine(ending.permissionRequired
     ? withSummary('Permission needed from you',ending.summary)
     : ending.summary ?? 'Your input is needed');
-  if (failure) return withDetails({group:'Your turn', mark:'failed', reason:failure, action:'Open thread', ...(followUp?{followUp}:{})});
+  if (subtree?.asking) return mine('A subthread needs you');
+  if (failure) return withDetails({group:'Your turn', mark:'failed', reason:failure, action:'Open', ...(followUp?{followUp}:{})});
   if (followUp) return withDetails({group:'Your turn',mark:'needsYou',...followUp,checkOnly:true});
   if (thread.status === 'active') return continuing(ending?.kind === 'resumed' ? 'Resumed' : 'Working','working');
   if (route?.retrying) return continuing('Waiting to retry');
   if (thread.status === 'pending' || thread.status === 'starting' || thread.queuedWork === 'waiting') return continuing('Queued');
   if (thread.indicator === 'workflow') return continuing('Waiting for the workflow to finish');
-  if (ending?.kind === 'scheduled') return continuing(ending.dueAt && ending.dueAt > now ? `I’ll continue in ${Math.ceil((ending.dueAt-now)/1000)}s` : 'Checking whether the thread continued');
-  if (ending?.kind === 'sent') return continuing('Asked to continue · Waiting for a start');
+  if (subtree?.working ?? ownWorking(thread, now)) return continuing('Working','working');
+  if (ending?.kind === 'scheduled') return continuing(ending.dueAt && ending.dueAt > now ? `Continues on its own in ${Math.ceil((ending.dueAt-now)/1000)}s` : 'Checking whether it continued');
+  if (ending?.kind === 'sent') return continuing('Asked to continue · waiting for it to start');
   if (ending?.kind === 'stopped') return held('Stopped by you');
   if (ending?.kind === 'onHold') return held(withSummary('Paused',ending.summary));
   if (ending?.kind === 'off') return held('Paused · Automatic follow-up is off');
@@ -88,8 +109,9 @@ export function threadTurn(thread: ProjectThread, state?: EnabledProjectState, j
   if (reported?.kind === 'result' || ending?.kind === 'finished') {
     const at = reported?.createdAt ?? ending?.messageAt;
     const resultUnread = thread.isUnread && thread.lastReadAt !== undefined && at !== undefined && at > (thread.lastReadAt ?? 0);
-    const summary = reported?.summary || ending?.summary;
-    return withDetails({group:'Finished', mark:resultUnread?'finished':unread, reason:withSummary('Finished',summary), action:'Open chat'});
+    // The result line is the summary alone; an unjudged one carries no engine caveat, and none at all leaves the line empty.
+    const summary = ownerSummary(reported?.summary) || ending?.summary || '';
+    return withDetails({group:'Finished', mark:resultUnread?'finished':unread, reason:summary, action:'Open'});
   }
   const days=Math.floor((now-(thread.latestAttentionAt || thread.updatedAt))/86_400_000);
   return held(days>=3?`Quiet for ${days} days`:'Ready to continue');
@@ -105,7 +127,10 @@ export interface BoardTurn {
 /** Membership was already selected by native project id. Parent links outside it stop at the boundary. */
 export function boardThreadRoot(thread: ProjectThread, coordinator: string | null | undefined,
   members: ReadonlyMap<string, ProjectThread>,familyRoots?:ReadonlyMap<string,string>): ProjectThread {
-  if(familyRoots)return members.get(familyRoots.get(thread.id)??thread.id)??thread;
+  // The server names families only for the ids it was asked about (live rows); an all-archived
+  // family from an archive page is absent from the map and falls back to the parent walk.
+  const named=familyRoots?.get(thread.id);
+  if(named!==undefined)return members.get(named)??thread;
   let root = thread;
   const seen = new Set([thread.id]);
   while (root.parentId && root.parentId !== coordinator && !seen.has(root.parentId)) {

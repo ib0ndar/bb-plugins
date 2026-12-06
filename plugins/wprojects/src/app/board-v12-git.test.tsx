@@ -156,7 +156,7 @@ describe('Resolve landed',()=>{
  const finished=()=>{
   const threads=[root('a',{environmentId:null}),root('b'),root('c'),root('d'),root('e'),root('f'),root('g'),root('h')];
   const done=plan('x',['completed','completed']);
-  // d has unknown progress (no plan record); e has unknown git facts; f fails to resolve; g is Stopped early;
+  // a has no git: nothing shows it merged, so Close merged never claims it; d has unknown progress (no plan record); e has unknown git facts; f fails to resolve; g is Stopped early;
   // h has no plan at all (loaded, empty): Finished without a count, never resolved in bulk.
   const none=plan('h',[]);
   const plans={a:{...done,threadId:'a'},b:{...done,threadId:'b'},c:{...done,threadId:'c'},e:{...done,threadId:'e'},f:{...done,threadId:'f'},g:plan('g',stopped),h:none};
@@ -169,13 +169,13 @@ describe('Resolve landed',()=>{
   board(threads,plans,git,{resolve});
   const group=screen.getByTestId('group-finished');
   expect(['A','B','C','D','E','F','H'].every(title=>group.contains(card(title)))).toBe(true);
-  const action=within(group).getByRole('button',{name:'Resolve landed'});
+  const action=within(group).getByRole('button',{name:'Close merged'});
   const heading=within(group).getByRole('button',{name:/Finished/});
   expect(heading.contains(action)).toBe(false);
   await act(async()=>{fireEvent.click(action);});
-  expect(resolve.mock.calls.map(c=>c[0])).toEqual(['a','b','f']);
-  expect(heading.getAttribute('aria-expanded')).toBe('true');expect(group.contains(card('C'))).toBe(true);
-  expect(screen.getByTestId('resolve-landed-error').textContent).toBe('Could not resolve 1 of 3.');
+  expect(resolve.mock.calls.map(c=>c[0])).toEqual(['b','f']);
+  expect(heading.getAttribute('aria-expanded')).toBe('true');expect(group.contains(card('A'))).toBe(true);expect(group.contains(card('C'))).toBe(true);
+  expect(screen.getByTestId('resolve-landed-error').textContent).toBe('Could not resolve 1 of 2.');
   expect(screen.getByRole('alert').textContent).not.toMatch(/resolved/i);
  });
  it('is absent when no Finished row qualifies or there is no resolve path',()=>{
@@ -224,11 +224,11 @@ describe('Resolve landed',()=>{
  it('skips a row that stopped qualifying while the earlier ones were being resolved',async()=>{
   const {threads,plans,git}=finished();
   let view!:ReturnType<typeof board>;
-  // While a is being resolved, f's branch turns out to carry an unmerged commit.
-  const resolve=vi.fn(async(id:string)=>{if(id==='a')view.rerender({...git,'env-f':BRANCH});});
+  // While b is being resolved, f's branch turns out to carry an unmerged commit.
+  const resolve=vi.fn(async(id:string)=>{if(id==='b')view.rerender({...git,'env-f':BRANCH});});
   view=board(threads,plans,git,{resolve});
   await act(async()=>{fireEvent.click(screen.getByTestId('resolve-landed'));});
-  expect(resolve.mock.calls.map(c=>c[0])).toEqual(['a','b']);
+  expect(resolve.mock.calls.map(c=>c[0])).toEqual(['b']);
   expect(screen.queryByTestId('resolve-landed-error')).toBeNull();
  });
 });
@@ -251,22 +251,21 @@ describe('git on the current Overview',()=>{
   const view=render(content());
   return {calls,requested,labels,rerender:(next=git)=>{git=next;view.rerender(content());}};
  }
- it('reads only open displayed roots, uses current git icons in Details, and words manual resolution independently',()=>{
+ it('reads only open displayed roots, shows Merged on the row and no landing track on the board, and words manual resolution independently',()=>{
   const view=overview();
   expect(view.requested.filter(ids=>ids.length).at(-1)?.sort()).toEqual(['env-a','env-b','env-c','env-child','env-d','env-f']);
-  expect(icon('A')).toBeNull();
-  expect(icon('B')!.dataset.shape).toBe('merged');
-  expect(icon('C')?.closest('details')).not.toBeNull();
+  // The board row names a merge with a badge; the landing track lives in the thread, not on the board (owner, 2026-12-05).
+  expect(within(card('B')).getByText('Merged')).toBeTruthy();
+  expect(within(card('C')).queryByText('Merged')).toBeNull();expect(within(card('A')).queryByText('Merged')).toBeNull();
   expect(view.labels).toMatchObject({b:undefined,c:'Resolve anyway',d:'Resolve anyway'});
-  fireEvent.click(within(card('C')).getByText('Details'));
-  fireEvent.click(toggle('C'));
-  expect(within(card('C')).getByTestId('landing-track').textContent).toContain('Branch · 2 commits, no PR');
+  expect(within(card('C')).queryByTestId('landing-track')).toBeNull();
+  expect(screen.queryByRole('button',{name:'Toggle steps: C'})).toBeNull();
  });
- it('rechecks native git evidence between writes and skips unknown, unlanded, and unjudged rows',async()=>{
+ it('rechecks native git evidence between writes and skips unknown, unlanded, git-less and unjudged rows',async()=>{
   const view=overview();
   const section=screen.getByRole('region',{name:'Finished'});
-  const heading=within(section).getByRole('button',{name:'Finished'});
-  const bulk=()=>within(section).queryByRole('button',{name:'Resolve landed'});
+  const heading=within(section).getByRole('button',{name:/^Finished/});
+  const bulk=()=>within(section).queryByRole('button',{name:'Close merged'});
   fireEvent.click(heading);
   expect(bulk()).toBeNull();
   fireEvent.click(heading);
@@ -276,6 +275,7 @@ describe('git on the current Overview',()=>{
   expect(view.calls.setResolved).toHaveBeenCalledWith('a',true,'proj');
   view.rerender({'env-a':CLEAN,'env-b':BRANCH,'env-c':BRANCH,'env-d':{known:false,pr:pr()},'env-f':CLEAN,'env-child':CLEAN});
   await act(async()=>finish());
-  expect(view.calls.setResolved.mock.calls).toEqual([['a',true,'proj'],['e',true,'proj']]);
+  // e has no git, so nothing shows it merged.
+  expect(view.calls.setResolved.mock.calls).toEqual([['a',true,'proj']]);
  });
 });

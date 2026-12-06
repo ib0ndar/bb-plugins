@@ -15,7 +15,7 @@ import {hasFreshBackgroundWork} from '../background-activity';
 import {isCollapsed,overviewStore} from './store';
 import './thread-cards.css';
 import {useInteractionPlacement} from './interaction-placement';
-import {gitIcon,gitStage,holds,landed,NO_GIT,type GitFacts} from './git-state';
+import {gitIcon,gitStage,holds,merged,NO_GIT,type GitFacts} from './git-state';
 import {GitIcon,GitReadout,LandingTrack} from './GitIcon';
 interface Props {blockedRows?:ReadonlySet<string>;historyOnly?:boolean;stale?:boolean;resolve?:(threadId:string)=>Promise<void>;resolvedPaging?:{more:boolean;busy:boolean;load():void};totals?:GroupTotals;helperProgress?:HelperProgress;threads:readonly ProjectThread[];coordinatorId:string;plans:ThreadPlansResult;marks:Readonly<Record<string,boolean>>;outcomes?:Readonly<Record<string,OutcomeView>>;cutover?:number;projectId?:string;lastResults?:Readonly<Record<string,string>>;selectedThreadId?:string|null}
 export function ThreadCards(props:Props){
@@ -77,7 +77,7 @@ const ThreadGroups=memo(function ThreadGroups(props:ViewProps){
   if(group==='pinned')rows.sort((a,b)=>(b.thread.pinnedAt??0)-(a.thread.pinnedAt??0)||a.thread.id.localeCompare(b.thread.id));
   // Nothing left to land: a plan known to be fully done, and known git facts with no icon or a clean Merged.
   // A row without a plan, or with unknown progress or git facts, never qualifies.
-  const landedIds=group==='finished'&&resolve?rows.filter(e=>e.progressKnown&&rowProgress(e.steps).total>0&&landed(gitFacts[e.thread.id])).map(e=>e.thread.id):[];
+  const landedIds=group==='finished'&&resolve?rows.filter(e=>e.progressKnown&&rowProgress(e.steps).total>0&&merged(gitFacts[e.thread.id])).map(e=>e.thread.id):[];
   if(group==='finished')stillLanded.current=landedIds;
   if(!rows.length&&!(group==='resolved'&&props.resolvedPaging))return null;
   const label=<button type="button" className="wp-group-label" data-group-heading={group} aria-expanded={!isCollapsed(ui,group)} onClick={()=>store.toggleGroup(group)}>{t(`rows.${group}` as const)}{total!==undefined&&<> • <span aria-live="polite">{total}</span></>} {isCollapsed(ui,group)?'›':'⌄'}</button>;
@@ -95,7 +95,7 @@ function Glyph({state}:{state:RowStep['status']}){return state==='skipped'?<span
 /** Half-filled ring for Stopped early; StatusMark's shared states stay unchanged. */
 function StoppedMark(){return <svg role="img" aria-label={t('rows.stoppedEarly')} className="wp-status-mark" data-state="stopped" width={14} height={14} viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.6"><circle cx="8" cy="8" r="6.5" opacity=".7"/><path d="M8 1.5a6.5 6.5 0 0 0 0 13z" fill="currentColor" stroke="none" opacity=".7"/></svg>;}
 type FoldKey='done'|'more';
-function Steps({items,live,highlight,renderStep}:{items:readonly RowStep[];live:readonly LiveSub[];highlight:ReadonlySet<string>;renderStep:(step:RowStep|LiveSub)=>ReactNode}){
+export function Steps({items,live,highlight,renderStep}:{items:readonly RowStep[];live:readonly LiveSub[];highlight:ReadonlySet<string>;renderStep:(step:RowStep|LiveSub)=>ReactNode}){
  // Folds open in place and live only while the plan is open; nothing is persisted.
  const [open,setOpen]=useState<Record<FoldKey,boolean>>({done:false,more:false});
  const {done,shown,more}=expansionParts(items,live);

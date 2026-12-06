@@ -2,18 +2,18 @@
 .wp-memory > p { margin: 6px 0 20px; font-size:var(--text-sm); }
 .wp-memory-panes { height:100%; display: grid; grid-template-columns: 240px minmax(0, 1fr); gap: 20px; }
 .wp-memory-list, .wp-memory-content { min-width: 0; max-height: 100%; overflow: auto; }
-.wp-memory-row { display: block; width: 100%; border: 0; border-radius:calc(var(--radius) - 2px); padding: 6px 8px; text-align: left; background: transparent; color: var(--foreground); font-size:var(--text-sm); cursor: pointer; }
-.wp-memory-row:hover { background: var(--state-hover); }
-.wp-memory-row[aria-pressed="true"] { background: var(--surface-selected); }
-.wp-memory-row:focus-visible { outline: 2px solid var(--ring); outline-offset: -2px; background: var(--state-active); }
+.wp-memory-row { display: block; width: 100%; border: 0; border-radius:var(--ds-r-md, 8px); padding: 6px 8px; text-align: left; background: transparent; color: var(--foreground); font-size:var(--text-sm); cursor: pointer; }
+.wp-memory-row:hover { background: var(--ds-hover, color-mix(in srgb, var(--foreground) 7.5%, transparent)); }
+.wp-memory-row[aria-pressed="true"] { background: var(--ds-selected, color-mix(in srgb, var(--foreground) 15%, transparent)); }
+.wp-memory-row:focus-visible { outline: 2px solid var(--ring); outline-offset: -2px; background: var(--ds-selected, color-mix(in srgb, var(--foreground) 15%, transparent)); }
 .wp-memory-row small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted-foreground); font-size:var(--text-xs); }
 .wp-memory-content h2 { margin: 0; font-size:var(--text-base); font-weight: 500; }
 .wp-memory-filename { color: var(--muted-foreground); font-size:var(--text-xs); margin: 4px 0 12px; overflow-wrap: anywhere; }
 .wp-memory-body { white-space: pre-wrap; overflow-wrap: anywhere; font:var(--text-sm)/1.5 var(--font-mono); margin: 0; }
-.wp-memory-notice { background: var(--state-hover); border-radius:calc(var(--radius) - 2px); padding: 8px; }
+.wp-memory-notice { background: var(--ds-hover, color-mix(in srgb, var(--foreground) 7.5%, transparent)); border-radius:var(--ds-r-md, 8px); padding: 8px; }
 .wp-memory-notice button, .wp-memory-back { border: 0; background: transparent; color: inherit; cursor: pointer; text-decoration: underline; }
 .wp-memory-back { display: none; }
-@media(max-width:699px) { .wp-memory-panes { display: block; } .wp-memory-content { display: none; } .wp-memory-show-note .wp-memory-list { display: none; } .wp-memory-show-note .wp-memory-content { display: block; } .wp-memory-back { display: block; margin: 0 0 16px; padding: 0; text-decoration: none; } }
+:where(:root:has([data-sidebar="panel"][data-vaul-drawer-direction])) .wp-memory-panes{ display: block; } :where(:root:has([data-sidebar="panel"][data-vaul-drawer-direction])) .wp-memory-content{ display: none; } :where(:root:has([data-sidebar="panel"][data-vaul-drawer-direction])) .wp-memory-show-note .wp-memory-list{ display: none; } :where(:root:has([data-sidebar="panel"][data-vaul-drawer-direction])) .wp-memory-show-note .wp-memory-content{ display: block; } :where(:root:has([data-sidebar="panel"][data-vaul-drawer-direction])) .wp-memory-back{ display: block; margin: 0 0 16px; padding: 0; text-decoration: none; }
 
 .wp-memory-inbox { margin: 0 0 12px; padding: 0 0 12px; border-bottom: 1px solid var(--border); }
 .wp-memory-inbox h2 { margin: 0 8px; font-size:var(--text-sm); font-weight: 600; }

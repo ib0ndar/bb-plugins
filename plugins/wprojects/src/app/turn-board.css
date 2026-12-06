@@ -1,0 +1,131 @@
+/* Task Board rows (owner-approved redesign, 2026-12-05). Theme tokens only; every size comes from the design
+   tokens (plugins/design/tokens.css, read at run time; desktop fallbacks without it), so a phone gets ×1.5 boxes, icons and insets from one switch. The board is its own size
+   container: at 440px and below the layout (not the size) changes and the action drops under the reason. */
+.wp-turn-board{container-type:inline-size;padding:0 var(--ds-sp-4, 16px) var(--ds-sp-4, 16px);font-size:var(--ds-fs-row, 14px);line-height:var(--ds-lh-row, 20px)}
+.wp-turn-board[data-dim] .wp-tr{opacity:.6}
+.wp-turn-board [data-tone]{--wp-tone:var(--muted-foreground)}
+.wp-turn-board [data-tone=warn]{--wp-tone:var(--warning,#f2c94c)}
+.wp-turn-board [data-tone=ok]{--wp-tone:var(--success,#4cc38a)}
+.wp-turn-board [data-tone=bad]{--wp-tone:var(--destructive,#ef6b6b)}
+.wp-turn-board [data-tone=run]{--wp-tone:var(--ds-info, var(--info, #6ab0ff))}
+.wp-turn-board [data-tone=merged]{--wp-tone:var(--ds-merged, #a371f7)}
+.wp-turn-board button:focus-visible{outline:2px solid var(--ring);outline-offset:2px}
+
+/* Group headers: sentence case, hairline, collapse (owner, 2026-12-06: no uppercase, keep the rule line). */
+.wp-tb-group{display:flex;align-items:center;gap:var(--ds-sp-1, 4px);margin:var(--ds-sp-3, 12px) 0 0;font:inherit}
+.wp-tb-group>.wp-tb-head{flex:1;min-width:0}
+.wp-turn-board section:first-of-type .wp-tb-group{margin-top:var(--ds-sp-1, 4px)}
+.wp-tb-head{display:flex;align-items:center;gap:var(--ds-sp-2, 8px);width:100%;height:var(--ds-ctl, 32px);padding:0;cursor:pointer;color:var(--subtle-foreground,var(--muted-foreground));font-size:var(--ds-fs-cap, 12px);font-weight:500;line-height:var(--ds-lh-cap, 16px)}
+.wp-tb-head[data-mine]{color:var(--attention,var(--warning,#f2c94c))}
+.wp-tb-head::after{content:"";flex:1;height:1px;background:var(--border);opacity:.7}
+.wp-tb-chev{flex:none;width:var(--ds-ico-sm, 12px);height:var(--ds-ico-sm, 12px);opacity:.7;transition:transform .12s}
+.wp-tb-head[aria-expanded=false] .wp-tb-chev{transform:rotate(-90deg)}
+/* "+ New": an icon at the end of the first group header (owner, 2026-12-05). Its glyph sits on the rows' right
+   axis (the "⋯" and the age), so the box reaches the inset past the content edge. */
+.wp-tb-new svg{width:var(--ds-ico, 16px);height:var(--ds-ico, 16px)}
+.wp-tb-new{display:grid;place-items:center;flex:none;width:var(--ds-ctl, 32px);height:var(--ds-ctl, 32px);margin-right:calc(-1*var(--ds-sp-2, 8px));border-radius:var(--ds-r-md, 8px);color:var(--muted-foreground);cursor:pointer}
+.wp-tb-new:hover{background:var(--ds-hover, color-mix(in srgb, var(--foreground) 7.5%, transparent));color:var(--foreground)}
+.wp-tb-new:disabled{opacity:.5;cursor:default}
+.wp-tb-group-bare{justify-content:flex-end;margin-top:6px}
+.wp-tb-tools{display:flex;justify-content:flex-end;margin:-2px 0 2px}
+.wp-tb-error{margin:0 0 var(--ds-sp-1, 4px);color:var(--destructive-text,var(--destructive));font-size:var(--ds-fs-cap, 12px);line-height:var(--ds-lh-cap, 16px)}
+.wp-tb-calm{margin:var(--ds-sp-2, 8px) 0 0;color:var(--muted-foreground);font-size:var(--ds-fs-ui, 13px);line-height:var(--ds-lh-ui, 18px)}
+.wp-tb-empty{padding:28px 0 20px;text-align:center;color:var(--muted-foreground);font-size:var(--ds-fs-ui, 13px);line-height:var(--ds-lh-ui, 18px)}
+.wp-tb-empty p{margin:0 0 var(--ds-sp-3, 12px)}
+.wp-tb-empty b{color:var(--foreground);font-weight:500}
+
+/* One row: glyph | title (2px progress under it, reason only in Your turn) | action | age. The whole row opens the thread.
+   A one-line row is exactly one control high: the block padding is (control − line) / 2 and the glyph is centred on
+   the first line, so its inset is (control − icon) / 2 on all four sides, like the "⋯" and the header "+". */
+.wp-tr{position:relative;margin:0 calc(-1*var(--ds-sp-2, 8px));border-radius:var(--ds-r-md, 8px)}
+.wp-tr:hover,.wp-tr[data-open]{background:var(--ds-hover, color-mix(in srgb, var(--foreground) 7.5%, transparent))}
+.wp-tr .wp-row-menu-zone{display:flex;align-items:flex-start}
+.wp-tr .wp-row-menu-zone>.wp-tr-grid{flex:1}
+.wp-tr-grid{display:grid;min-width:0;padding:calc((var(--ds-ctl, 32px) - var(--ds-lh-row, 20px))/2) var(--ds-sp-2, 8px);column-gap:var(--ds-sp-2, 8px);
+  grid-template-columns:var(--ds-ico, 16px) minmax(0,1fr) auto auto;
+  grid-template-areas:"glyph title act trail" "glyph bar act trail" "glyph why act trail" "glyph error error error";
+  /* The first row is at least one line: the clipped title counts as 0 while rows are sized, and the glyph and trail,
+     which span the empty rows under it, spread their line over them (a one-line row was 47 px, not one control). */
+  grid-template-rows:minmax(var(--ds-lh-row, 20px),auto)}
+.wp-tr-glyph{grid-area:glyph;display:flex;height:var(--ds-lh-row, 20px);align-items:center;justify-content:center}
+.wp-tr-glyph svg{flex:none;width:var(--ds-ico, 16px);height:var(--ds-ico, 16px)}
+.wp-tr[data-group=Finished]:not([data-unread]) .wp-tr-glyph .wp-status-mark{color:var(--muted-foreground)}
+/* The title opens the task; its overlay makes the whole row a target under the other controls. */
+.wp-tr-title{grid-area:title;min-width:0;overflow:hidden;white-space:nowrap;text-align:left;font-size:var(--ds-fs-row, 14px);font-weight:500;line-height:var(--ds-lh-row, 20px);cursor:pointer;color:var(--foreground)}
+/* Long titles fade out instead of an ellipsis, like the sidebar, only when they really overflow (data-clipped,
+ * clip-fade.tsx; owner, 2026-12-06). The fade sits on the name, not the button, so the row-wide ::after is unmasked. */
+.wp-tr-name{display:block;overflow:hidden}
+.wp-tr-name[data-clipped]{-webkit-mask-image:linear-gradient(to right,#000 calc(100% - 24px),transparent);mask-image:linear-gradient(to right,#000 calc(100% - 24px),transparent)}
+.wp-tr-title::after{content:"";position:absolute;inset:0;border-radius:inherit}
+.wp-tr[data-unread] .wp-tr-title{font-weight:600}
+.wp-tr-title[aria-current=location]{text-decoration:underline;text-decoration-color:var(--border);text-underline-offset:4px}
+.wp-tr-why{grid-area:why;margin:0;min-width:0;color:var(--muted-foreground);font-size:var(--ds-fs-ui, 13px);line-height:var(--ds-lh-ui, 18px);overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.wp-tr[data-group="Your turn"] .wp-tr-why{color:var(--foreground)}
+.wp-tr-why b{font-weight:500;color:var(--foreground)}
+/* Buttons are one control high; beside the title they overhang its line into the row padding, so the row keeps its height. */
+.wp-tr-act{grid-area:act;position:relative;z-index:1;display:flex;align-items:flex-start;gap:var(--ds-sp-1, 4px);margin:calc((var(--ds-lh-row, 20px) - var(--ds-ctl, 32px))/2) 0 calc((var(--ds-lh-row, 20px) - var(--ds-ctl, 32px))/2) var(--ds-sp-2, 8px)}
+.wp-tr-trail{grid-area:trail;display:flex;align-items:center;gap:var(--ds-sp-2, 8px);min-height:var(--ds-lh-row, 20px);margin-left:var(--ds-sp-2, 8px);align-self:start}
+.wp-tr-age{color:var(--subtle-foreground,var(--muted-foreground));font-size:var(--ds-fs-cap, 12px);font-variant-numeric:tabular-nums;white-space:nowrap}
+.wp-tr-badge{display:inline-flex;align-items:center;height:calc(18px*var(--ds-k, 1));padding:0 calc(6px*var(--ds-k, 1));border-radius:var(--ds-r-full, 999px);border:1px solid color-mix(in srgb,var(--wp-tone) 45%,transparent);color:var(--wp-tone);font-size:var(--ds-fs-cap, 12px);line-height:1;white-space:nowrap}
+.wp-tr-btn{display:inline-flex;align-items:center;gap:var(--ds-sp-1, 4px);height:var(--ds-ctl, 32px);padding:0 var(--ds-sp-3, 12px);border:1px solid var(--border);border-radius:var(--ds-r-md, 8px);background:var(--secondary);color:var(--foreground);font-size:var(--ds-fs-ui, 13px);font-weight:500;line-height:1;white-space:nowrap;cursor:pointer}
+.wp-tr-btn svg{width:var(--ds-ico-sm, 12px);height:var(--ds-ico-sm, 12px)}
+.wp-tr-btn:hover{background:var(--ds-hover, color-mix(in srgb, var(--foreground) 7.5%, transparent))}
+.wp-tr-btn:disabled{opacity:.55;cursor:default}
+.wp-tr-btn.wp-tr-quiet{background:transparent;border-color:transparent;color:var(--muted-foreground);padding:0 var(--ds-sp-2, 8px)}
+.wp-tr-btn.wp-tr-quiet:hover{color:var(--foreground)}
+/* Progress: a 2px segmented bar under the title; the step text lives in the thread's Plan chip. */
+.wp-tr-bar{grid-area:bar;display:flex;gap:2px;width:min(120px,100%);height:2px;margin:3px 0 1px}
+.wp-tr-bar i{flex:1;min-width:0;border-radius:var(--ds-r-full, 999px);background:color-mix(in srgb,var(--muted-foreground) 40%,var(--background))}
+.wp-tr-bar [data-status=completed]{background:var(--success,#4cc38a)}
+.wp-tr-bar [data-status=in_progress]{background:var(--ds-info, var(--info, #6ab0ff))}
+.wp-tr-bar [data-status=needs_input]{background:var(--warning,#f2c94c)}
+.wp-tr-bar [data-status=failed]{background:var(--destructive,#ef6b6b)}
+.wp-tr-error{grid-area:error;margin:var(--ds-sp-1, 4px) 0 0;color:var(--destructive-text,var(--destructive));font-size:var(--ds-fs-cap, 12px);line-height:var(--ds-lh-cap, 16px)}
+/* Host menu: the ⋯ takes the age's place on hover (the sidebar rule); Finished rows show the quick Resolve beside it.
+   Both are control squares flush with the row's top right, over the trail, which keeps their width, so nothing moves. */
+.wp-tr .wp-row-actions{position:absolute;top:0;right:0;z-index:1;display:grid;place-items:center;width:var(--ds-ctl, 32px);height:var(--ds-ctl, 32px);transform:none;opacity:0;pointer-events:none}
+.wp-tr :is(.wp-row-actions,.wp-row-resolve) svg{width:var(--ds-ico, 16px);height:var(--ds-ico, 16px)}
+.wp-tr:is(:hover,:focus-within) .wp-row-actions,.wp-tr .wp-row-actions[aria-expanded=true]{opacity:1;pointer-events:auto}
+.wp-tr:is(:hover,:focus-within) .wp-tr-trail,.wp-tr:has(.wp-row-actions[aria-expanded=true]) .wp-tr-trail{visibility:hidden}
+.wp-tr-trail{min-width:calc(var(--ds-ctl, 32px) - var(--ds-sp-2, 8px));justify-content:flex-end}
+.wp-tr[data-group=Finished] .wp-tr-trail{min-width:calc(2*var(--ds-ctl, 32px) - var(--ds-sp-2, 8px))}
+.wp-tr .wp-row-resolve{display:none}
+.wp-tr[data-group=Finished]:is(:hover,:focus-within) .wp-row-resolve{position:absolute;top:0;right:var(--ds-ctl, 32px);z-index:1;display:grid;place-items:center;width:var(--ds-ctl, 32px);height:var(--ds-ctl, 32px);color:var(--success,#4cc38a)}
+@media(prefers-reduced-motion:reduce){.wp-tb-chev{transition:none}}
+
+/* Notices: blocking ones on top, informational ones as a footnote. */
+.wp-notice{display:flex;align-items:center;gap:var(--ds-sp-2, 8px);margin:var(--ds-sp-1, 4px) var(--ds-sp-4, 16px) 0;padding:var(--ds-sp-2, 8px);border-radius:var(--ds-r-md, 8px);background:var(--secondary);font-size:var(--ds-fs-ui, 13px);line-height:var(--ds-lh-ui, 18px)}
+.wp-notice[data-block]{background:color-mix(in srgb,var(--attention,var(--warning,#f2c94c)) 10%,transparent)}
+.wp-notice>span{flex:1;min-width:0;color:var(--muted-foreground)}
+.wp-notice b{display:block;color:var(--foreground);font-weight:500}
+.wp-notice-line{display:block}
+.wp-tb-foot{margin:var(--ds-sp-4, 16px) var(--ds-sp-4, 16px) var(--ds-sp-3, 12px);padding-top:var(--ds-sp-2, 8px);border-top:1px solid color-mix(in srgb,var(--border) 70%,transparent);color:var(--subtle-foreground,var(--muted-foreground));font-size:var(--ds-fs-cap, 12px);line-height:var(--ds-lh-cap, 16px)}
+.wp-tb-foot p{display:flex;align-items:center;gap:var(--ds-sp-2, 8px);margin:0}
+.wp-tb-foot span{flex:1;min-width:0}
+.wp-task-panel{position:relative}
+.wp-task-panel>.wp-task-load-notice{position:absolute;left:8px;right:8px;bottom:8px;z-index:5;height:auto;min-height:36px;padding:4px 4px 4px 12px;border:1px solid var(--border);border-radius:var(--ds-r-md, 8px);background:var(--popover);color:var(--popover-foreground);font-size:13px;box-shadow:0 4px 16px rgba(0,0,0,.18)}
+.wp-task-panel>.wp-task-load-notice button{text-decoration:none;height:28px;padding:0 10px;border:1px solid var(--border);border-radius:var(--ds-r-md, 8px)}
+
+/* Narrow panel (a phone sheet or a slim desktop panel): layout only, the sizes stay on the grid. The action drops
+   under the reason, the title takes two lines, and the ⋯ holds the trail's place for good. */
+@container (max-width:440px){
+  .wp-tr-grid{grid-template-columns:var(--ds-ico, 16px) minmax(0,1fr) auto;
+    grid-template-areas:"glyph title trail" "glyph bar bar" "glyph why why" "glyph act act" "glyph error error"}
+  .wp-tr-title{white-space:normal}
+  /* Two lines at most; the last line fades where its text ends (--wp-fade-end, from useClipFade), not at the box edge. */
+  .wp-tr-name{max-height:2lh}
+  .wp-tr-name[data-clipped]{
+    -webkit-mask:linear-gradient(#000,#000) 0 0/100% calc(100% - 1lh) no-repeat,linear-gradient(to right,#000 calc(var(--wp-fade-end,100%) - 24px),transparent var(--wp-fade-end,100%)) 0 100%/100% 1lh no-repeat;
+    mask:linear-gradient(#000,#000) 0 0/100% calc(100% - 1lh) no-repeat,linear-gradient(to right,#000 calc(var(--wp-fade-end,100%) - 24px),transparent var(--wp-fade-end,100%)) 0 100%/100% 1lh no-repeat}
+  .wp-tr-act{margin:var(--ds-sp-2, 8px) 0 0}
+  .wp-tb-group{margin:var(--ds-sp-1, 4px) 0 0}
+  .wp-tr .wp-row-actions{opacity:1;pointer-events:auto}
+  /* The trail is only the ⋯ place: the age is hidden and Resolve stays in the ⋯ menu, so the title keeps the width. */
+  .wp-tr .wp-tr-trail,.wp-tr[data-group=Finished] .wp-tr-trail{visibility:hidden;width:calc(var(--ds-ctl, 32px) - var(--ds-sp-2, 8px));min-width:0;margin-left:0;overflow:hidden}
+  .wp-tr[data-group=Finished]:is(:hover,:focus-within) .wp-row-resolve{display:none}
+}
+/* No hover at any width: the ⋯ stays visible in the trail's place. */
+@media(hover:none){
+  .wp-tr .wp-row-actions{opacity:1;pointer-events:auto}
+  .wp-tr .wp-tr-trail{visibility:hidden}
+}

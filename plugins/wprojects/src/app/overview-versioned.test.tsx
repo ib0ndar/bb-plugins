@@ -73,6 +73,7 @@ it('paints the same cards from a merged state as from the full one',()=>{
   const world=makeWorld({threads,state:value});const {adapter}=makeAdapter(world);
   const view=render(withAdapter(adapter,<Overview coordinatorId="coord"/>));
   fireEvent.click(screen.getByRole('button',{name:/Resolved/}));
+  const hold=screen.queryByRole('button',{name:/^On hold/});if(hold?.getAttribute('aria-expanded')==='false')fireEvent.click(hold);
   const html=view.container.innerHTML;view.unmount();uiStore.reset();return html;
  };
  const html=paint(state);

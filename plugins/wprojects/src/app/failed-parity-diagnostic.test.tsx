@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 // Public read semantics must not present coordination Failed 0 as a Tasks board count.
 import {expect,it} from 'vitest';
-import {render,screen,cleanup} from '@testing-library/react';
+import {render,screen,cleanup,fireEvent} from '@testing-library/react';
 import {Overview} from './Overview';
 import {makeAdapter,makeWorld,makeThread,withAdapter} from './test-utils';
 import {createFakePluginHost,makeThreadResponse} from '@get-bb/plugin-sdk/testing';
@@ -40,11 +40,21 @@ it.each([
  const plans:Record<string,ThreadPlanView>=Object.fromEntries(['coord','original','continuation'].map(threadId=>[threadId,{threadId,revision:2540,current:{sourceSeq:2513,updatedAt:20,...(threadId==='original'&&scenario.stale?{staleSince:21}:{}),items:[{id:'verify',text:'Verify',status:threadId==='original'?scenario.step:'in_progress',interactionIds:[]}]},previousPlans:[],historyTruncated:false,ownAttention:threadId==='original'?scenario.attention:'none',attentionInteractionIds:[],unboundInteractionIds:[]}]));
  adapter.useThreadPlans=ids=>({status:'ready',requestedThreadIds:ids,loadedThreadIds:ids,plans,errors:{},refresh:async()=>{}});
  render(withAdapter(adapter,<Overview coordinatorId="coord"/>));
- // This host exposes no native plan endpoint, so the server Board counts are not canonical: rows keep local placement and headings stay label-only.
+ // This host exposes no native plan endpoint, so the server Board counts are not canonical: rows keep local placement and a heading counts only its own rows.
  expect(state.agents).toBeUndefined();
  const group=scenario.closed?'resolved':scenario.status==='error'?'Your turn':scenario.status==='active'?'Continuing without you':'On hold';
- expect(screen.getByTestId('group-'+group).querySelector('[data-group-heading]')!.textContent).not.toMatch(/\d|•/);
- if(!scenario.closed)expect(screen.getByTestId('group-'+group).textContent).toContain('Original');
+ const section=screen.getByTestId('group-'+group);
+ if(!scenario.closed){
+  // Rows read expanded; the count shows on Your turn and on a collapsed group (On hold starts collapsed).
+  const head=section.querySelector<HTMLButtonElement>('[data-group-heading]')!;
+  if(head.getAttribute('aria-expanded')==='false')fireEvent.click(head);
+  const rows=section.querySelectorAll('[data-testid=thread-card]').length;
+  expect(section.textContent).toContain('Original');
+  if(group!=='Your turn')fireEvent.click(head);
+  // No count on the header (owner, 2026-12-06); the open group's cards are its membership.
+  expect(head.textContent).toBe(group);expect(rows).toBeGreaterThan(0);
+  if(group!=='Your turn')fireEvent.click(head);
+ }
  expect(screen.getByRole('region',{name:'Continuing without you'}).textContent).toContain('Continuation');
  }finally{cleanup();router.dispose();await host.harness.lifecycle.dispose();}
 });

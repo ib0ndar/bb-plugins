@@ -1,54 +1,75 @@
-// Banners at the top of the Overview list (spec/m2/screens.md sections 4, 8, 9). Order when several
-// apply: paused, spawn limit, profiles notice, brain notice, marks error.
+// Board notices. A notice that blocks starting tasks sits on top; an informational one is a quiet
+// footnote under the list. Each is a title, one plain sentence and at most one button that opens the
+// place to fix it: never a command, an id, a file path or a raw error body.
+import type { ReactNode } from "react";
 import type { ProjectState } from "../types";
 import type { CoordinatorControls } from "./Controls";
 import { PauseButton } from "./Controls";
+import { useGuardedNavigation } from "./navigation-guard";
 import { t } from "./strings";
 
-const box = "mx-3 mt-3 rounded-md border border-border bg-card px-3 py-2 text-xs";
+function Notice({ id, title, children, action, role = "status" }: { id: string; title: string; children?: ReactNode; action?: ReactNode; role?: "status" | "alert" }) {
+  return (
+    <section className="wp-notice" data-block="" role={role} data-testid={id}>
+      <span><b>{title}</b>{children}</span>
+      {action}
+    </section>
+  );
+}
 
+/** A button that opens the project's task profiles; it reads navigation only when it is shown. */
+function OpenTab({ projectId, label, quiet }: { projectId: string; label: string; quiet?: boolean }) {
+  const nav = useGuardedNavigation();
+  return <button type="button" className={quiet ? "wp-tr-btn wp-tr-quiet" : "wp-tr-btn"} onClick={() => nav.route(`p/${projectId}/context/profiles`)}>{label}</button>;
+}
+
+/** The server counts running tasks, all or per provider; any other counter is named as it is. */
+const capLine = ({ counter, used, cap }: { counter: string; used: number; cap: number }) => counter.startsWith("running ")
+  ? t("banner.caps.detail", { used, cap, counter: counter === "running children" ? "tasks" : counter.slice(8) + " tasks" })
+  : t("banner.caps.used", { used, cap, counter });
+
+/** Notices that stop new tasks from starting. */
 export function Banners(props: {
   state: ProjectState | null;
   configurationError?: string;
   controls: CoordinatorControls;
-  hideImplicit?: boolean;
 }) {
   const { state, controls } = props;
   if (state?.enabled === false) return null;
+  const projectId = state?.projectId;
+  const catalogBroken = Boolean(state?.configurationErrors?.length);
+  const configBroken = Boolean(props.configurationError) || catalogBroken;
+  const spawn = state?.rateWindows?.spawn;
   return (
     <>
-      {Boolean(props.configurationError || state?.configurationErrors?.length || state?.configurationNotices?.length) && (
-        <section className={box} role="alert" data-testid="banner-config">
-          <p className="font-medium">{t("banner.config.title")}</p>
-          {[...(props.configurationError ? [props.configurationError] : []), ...(state?.configurationErrors ?? []), ...(state?.configurationNotices ?? [])].map((message, index) => (
-            <p key={index} className="mt-1 whitespace-pre-wrap break-words [overflow-wrap:anywhere]">{message}</p>
-          ))}
-          {Boolean(state?.configurationErrors?.length) && <><p className="mt-2">{t("banner.catalog.repair")}</p>
-          <code className="block break-all">{t("banner.catalog.command", { projectId: state!.projectId })}</code></>}
-        </section>
-      )}
-      {controls.paused && (
-        <section className={box} role="status" data-testid="banner-paused">
-          <p className="font-medium">{t("banner.paused.title")}</p>
-          <p className="mt-0.5 text-muted-foreground">{t("banner.paused.body")}</p>
-          <div className="mt-2">
-            <PauseButton controls={controls} />
-          </div>
-        </section>
-      )}
-      {state?.rateWindows && (state.rateWindows.spawn.used >= state.rateWindows.spawn.cap) && (
-        <section className={box} role="status" data-testid="banner-rate">
-          {state.rateWindows.spawn.used >= state.rateWindows.spawn.cap && <p>{t("banner.rate.spawn", { used: state.rateWindows.spawn.used, cap: state.rateWindows.spawn.cap })} {state.rateWindows.spawn.nextAt === null ? t("banner.rate.unavailable") : t("banner.rate.next", { time: new Date(state.rateWindows.spawn.nextAt).toLocaleString() })}</p>}
-        </section>
-      )}
-      {Boolean(state?.reachedCaps?.length) && <section className={box} role="status" data-testid="banner-caps"><p className="font-medium">{t("banner.caps.title")}</p>{state!.reachedCaps!.map(cap => <p className="mt-1 break-words" key={cap.counter}>{t("banner.caps.detail", {...cap,counter:cap.counter === "running children" ? "occupied task slots" : cap.counter})}</p>)}</section>}
-      {state?.implicitProfile && !props.hideImplicit && <section className={box} role="status" data-testid="banner-implicit"><p className="font-medium">{t("banner.implicit.title")}</p><p>{t("banner.implicit.body")}</p><code className="block break-all">{t("banner.implicit.command", { projectId: state.projectId })}</code></section>}
-      {(state?.profilesExcluded ?? 0) > 0 && (
-        <section className={box} role="status" data-testid="banner-profiles">
-          <p>{t(state!.profilesExcluded === 1 ? "banner.profiles.excluded.one" : "banner.profiles.excluded", { n: state!.profilesExcluded! })}{" "}{t("banner.profiles.inspect")}{" "}<code className="break-all">{t("banner.profiles.command", { projectId: state!.projectId })}</code></p>
-        </section>
-      )}
-
+      {state?.implicitProfile && <Notice id="banner-implicit" title={t("banner.implicit.title")}
+        action={<OpenTab projectId={state.projectId} label={t("threads.setupProfiles")} />}>{t("banner.implicit.body")}</Notice>}
+      {controls.paused && <Notice id="banner-paused" title={t("banner.paused.title")} action={<PauseButton controls={controls} />}>{t("banner.paused.body")}</Notice>}
+      {Boolean(state?.reachedCaps?.length) && <Notice id="banner-caps" title={t("banner.caps.title")}>
+        {state!.reachedCaps!.map(cap => <span className="wp-notice-line" key={cap.counter}>{capLine(cap)}</span>)}
+      </Notice>}
+      {spawn && spawn.used >= spawn.cap && <Notice id="banner-rate" title={t("banner.rate.spawn", { used: spawn.used, cap: spawn.cap })}>
+        {spawn.nextAt === null ? t("banner.rate.unavailable") : t("banner.rate.next", { time: new Date(spawn.nextAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) })}
+      </Notice>}
+      {configBroken && <Notice id="banner-config" role="alert" title={t("banner.config.title")}
+        action={catalogBroken && projectId ? <OpenTab projectId={projectId} label={t("banner.profiles.open")} /> : undefined}>
+        {catalogBroken ? t("banner.catalog.repair") : t("banner.config.body")}
+      </Notice>}
     </>
+  );
+}
+
+/** Informational notices: nothing is blocked, so they wait under the list. */
+export function NoticeFootnote({ state }: { state: ProjectState | null }) {
+  if (!state?.enabled) return null;
+  const excluded = state.profilesExcluded ?? 0;
+  const notices = state.configurationNotices?.length ?? 0;
+  if (!excluded && !notices) return null;
+  return (
+    <footer className="wp-tb-foot">
+      {excluded > 0 && <p data-testid="banner-profiles"><span>{t(excluded === 1 ? "banner.profiles.excluded.one" : "banner.profiles.excluded", { n: excluded })}</span>
+        <OpenTab quiet projectId={state.projectId} label={t("banner.profiles.open")} /></p>}
+      {notices > 0 && <p data-testid="banner-notices"><span>{t("banner.notices.text")}</span></p>}
+    </footer>
   );
 }

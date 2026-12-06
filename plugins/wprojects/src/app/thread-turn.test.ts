@@ -27,7 +27,7 @@ it('keeps child unread ordinary without a confirmed result and gives requests pr
 
 it('keeps a stock idle error distinct from unread and lets a new run replace it',()=>{
   const thread=makeThread({status:'idle',isUnread:true,indicator:'unread-error',indicatorLabel:'Execution failed'});
-  expect(threadTurn(thread)).toMatchObject({group:'Your turn',mark:'failed',reason:'Failed · Execution failed'});
+  expect(threadTurn(thread)).toMatchObject({group:'Your turn',mark:'failed',reason:'Stopped with an error'});
   expect(threadTurn({...thread,status:'active'})).toMatchObject({mark:'working'});
 });
 
@@ -38,7 +38,7 @@ it('puts the known failure beside a higher-priority owner question',()=>{
       outcomeId:'r',threadId:'root',kind:'failure',summary:'Contrast check failed',createdAt:19,
     },
   }}});
-  expect(threadTurn(thread,state)).toMatchObject({mark:'needsYou',reason:'Which design?',details:['Failed · Contrast check failed']});
+  expect(threadTurn(thread,state)).toMatchObject({mark:'needsYou',reason:'Which design?',details:['Stopped · Contrast check failed']});
 });
 
 it('keeps a failure after native read when the host still reports a current failure',()=>{

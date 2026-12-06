@@ -116,11 +116,11 @@ it('does not count finished descendants of Earlier roots as reviewable agents',(
 
 // Execution counts must follow native status, never retained work hints.
 describe('current execution counts', () => {
-  it('reports one executing thread beside three idle threads with retained work', () => {
-    const m = build([node('run','coord',{status:'active'}), ...['a','b','c'].map(id=>node(id,'coord',{backgroundWork:true}))]);
-    expect(m.agents.working).toBe(1);
-    expect(m.working.map(r=>r.id)).toEqual(['run']);
-    expect(m.ready).toHaveLength(3);
+  it('counts fresh background work as working, by the shared rule (src/working.ts)', () => {
+    const m = build([node('run','coord',{status:'active'}), ...['a','b','c'].map(id=>node(id,'coord',{backgroundWork:true})), node('idle','coord')]);
+    expect(m.agents.working).toBe(4);
+    expect(m.working.map(r=>r.id).sort()).toEqual(['a','b','c','run']);
+    expect(m.ready.map(r=>r.id)).toEqual(['idle']);
   });
   it('counts helpers once without counting the idle parent roll-up', () => {
     const m=build([node('d','coord'),node('h','d',{status:'active'}),node('queued','d',{status:'pending',queued:'waiting'})]);
@@ -128,8 +128,9 @@ describe('current execution counts', () => {
     expect(m.working[0]?.running).toBe(1);
   });
   it.each(['starting','active','stopping','idle','error','pending'] as const)('rebuilds after transition to %s', status => {
-    const m=build([node('d','coord',{status,backgroundWork:true})]);
-    expect(m.agents.working).toBe(['starting','active','stopping'].includes(status)?1:0);
+    // `backgroundWork` is already the fresh-idle fact; on a non-idle thread the producer never sets it.
+    const m=build([node('d','coord',{status,backgroundWork:status==='idle'})]);
+    expect(m.agents.working).toBe(['starting','active','stopping','idle'].includes(status)?1:0);
   });
   it('a native question overrides retained work and execution',()=>{
     expect(build([node('d','coord',{status:'active',pending:true,backgroundWork:true})]).agents.working).toBe(0);
@@ -137,7 +138,7 @@ describe('current execution counts', () => {
 });
 
 it('scopes rebuilt execution to the selected coordinator without retaining previous counts',()=>{
- const nodes=[node('old','coord',{status:'active'}),node('new','replacement',{status:'idle',backgroundWork:true})];
+ const nodes=[node('old','coord',{status:'active'}),node('new','replacement',{status:'idle'})];
  expect(build(nodes).agents.working).toBe(1);
  expect(buildDirectionModel('replacement',nodes,{now:NOW}).agents.working).toBe(0);
  expect(buildDirectionModel('other-project',[],{now:NOW}).agents.working).toBe(0);

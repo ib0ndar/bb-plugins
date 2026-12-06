@@ -1,0 +1,78 @@
+/*
+ * Design tokens for bb: the single source for sizes, spacing, radii, type, states and motion.
+ * Rules and reasons: ./DESIGN.md. Colours are not here: the theme owns them, use bb's own colour
+ * variables (--background, --foreground, --border …).
+ *
+ * Consumers: a plugin imports this file into a layer, `@import "../design/tokens.css" layer(ds);`,
+ * so its bundled copy is a fallback; the design plugin imports it unlayered and wins. A value is
+ * changed here and nowhere else.
+ */
+:root {
+  /* One multiplier: a touch phone is desktop × 1.5 for every box, icon, gap and radius. */
+  --ds-k: 1;
+
+  /* Boxes */
+  --ds-ctl: calc(32px * var(--ds-k));     /* control and list row: 32 / 48 */
+  --ds-ctl-sm: calc(24px * var(--ds-k));  /* action inside a row, avatar tile: 24 / 36 */
+  --ds-ctl-composer: calc(32px * (1 + (var(--ds-k) - 1) / 2)); /* composer buttons and chips: 32 / 40 */
+  --ds-ico-composer: calc(16px * (1 + (var(--ds-k) - 1) / 2)); /* icon in a composer button or chip: 16 / 20 */
+  --ds-sp-composer: calc((var(--ds-ctl-composer) - var(--ds-ico-composer)) / 2); /* its icon inset and gap: 8 / 10 */
+
+  /* Icons */
+  --ds-ico: calc(16px * var(--ds-k));     /* default: 16 / 24 */
+  --ds-ico-sm: calc(12px * var(--ds-k));  /* chevron, inline mark: 12 / 18 */
+  --ds-ico-lg: calc(20px * var(--ds-k));  /* navigation rail, row menu glyph: 20 / 30 */
+  --ds-dot: calc(6px * var(--ds-k));      /* status dot, no ring: 6 / 9 */
+
+  /* Spacing */
+  --ds-sp-1: calc(4px * var(--ds-k));
+  --ds-sp-2: calc(8px * var(--ds-k));
+  --ds-sp-3: calc(12px * var(--ds-k));
+  --ds-sp-4: calc(16px * var(--ds-k));
+  --ds-sp-5: calc(24px * var(--ds-k));
+
+  /* Radius: one base, the ladder is derived with bb's own arithmetic (its --radius ladder). */
+  --ds-r: 10px;
+  --ds-r-xs: calc(4px * var(--ds-k));     /* 4: tag, kbd, inline code, box up to 20 */
+  --ds-r-sm: calc(var(--ds-r) - 4px);     /* 6: box 24–28, item inside a menu */
+  --ds-r-md: calc(var(--ds-r) - 2px);     /* 8: control and row 32–40, menu, popover, tooltip */
+  --ds-r-lg: var(--ds-r);                 /* 10: card, panel, block inside content */
+  --ds-r-xl: calc(var(--ds-r) + 4px);     /* 14: composer, dialog, sheet */
+  --ds-r-full: 999px;                     /* pill, dot, counter, switch */
+
+  /* Type: four roles. Weights: 400 text, 500 labels and titles, 600 unread or needs-you only. */
+  --ds-fs-cap: 12px;  --ds-lh-cap: 16px;  /* caption, group header, counter */
+  --ds-fs-ui: 13px;   --ds-lh-ui: 18px;   /* control label, chip */
+  --ds-fs-row: 14px;  --ds-lh-row: 20px;  /* list row title */
+  --ds-fs-body: 15px; --ds-lh-body: 22px; /* chat and document text */
+  --ds-fs-chip: 12px;                     /* composer chip label, phone too (Soft pills, 2026-12-06) */
+  --ds-fw: 400;
+  --ds-fw-label: 500;
+  --ds-fw-strong: 600;
+
+  /* States: tints of the text colour, so they follow any theme. */
+  --ds-hover: color-mix(in srgb, var(--foreground) 7.5%, transparent);
+  --ds-selected: color-mix(in srgb, var(--foreground) 15%, transparent);
+  --ds-disabled: 0.5;                     /* opacity */
+  --ds-focus: 0 0 0 2px var(--ring);      /* box-shadow, on :focus-visible only */
+
+  /* Status roles bb's theme lacks (DESIGN.md §4); a theme's own --info still wins. */
+  --ds-info: var(--info, #6ab0ff);        /* running, in progress, unread */
+  --ds-merged: #a371f7;                   /* merged work */
+
+  /* Motion: colour and opacity only. */
+  --ds-dur: 150ms;
+  --ds-ease: cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+/* The phone switch: touch and narrow. A narrow desktop window keeps desktop sizes. */
+@media (max-width: 767.98px) and (pointer: coarse) {
+  :root {
+    --ds-k: 1.5;
+    --ds-r: 14px;                         /* 10 / 12 / 14 / 18 */
+    --ds-fs-cap: 14px;  --ds-lh-cap: 20px;
+    --ds-fs-ui: 15px;   --ds-lh-ui: 22px;
+    --ds-fs-row: 16px;  --ds-lh-row: 22px;
+    --ds-fs-body: 16px; --ds-lh-body: 24px; /* body stays 16 on a phone */
+  }
+}

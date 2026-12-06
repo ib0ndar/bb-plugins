@@ -49,6 +49,36 @@ const states = async (cached: Fixture, reference: Fixture) => {
   return a;
 };
 
+const helpers = (state: ProjectState) => ('helperProgress' in state ? state.helperProgress : undefined) ?? {};
+// Archived helpers keep their progress mark between builds; every build still answers what an uncached one does.
+it('keeps archived helpers\' failures and results identical to an uncached board', async () => {
+  const failed = ['thr_ah1x0', 'thr_ah2x1', 'thr_ah4x2', 'thr_ah7x0'];
+  const cached = await archivedFixture({ ...SMALL, failed }), reference = await archivedFixture({ ...SMALL, failed, settled: false });
+  const record = (id: string, parent: string) => ({ version: 1 as const, projectId: 'proj_test', threadId: id, parentId: parent, turnId: 'work', outcomeId: outcomeKey(OUTCOME_PREFIXES.record, 'proj_test', id, 'work', 'fixture'), createdAt: 104, kind: 'result' as const, summary: `Result of ${id}`, evidence: [], implications: [] });
+  try {
+    const cold = await states(cached, reference);
+    const marks = Object.entries(helpers(cold)).filter(([id]) => id.startsWith('thr_ah'));
+    expect(marks.filter(([, mark]) => mark === 'failure').map(([id]) => id).sort()).toEqual([...failed].sort());
+    expect(marks.filter(([, mark]) => mark === 'result')).toHaveLength(36 - failed.length);
+    await states(cached, reference);
+    const steps: [string, (f: Fixture) => Promise<unknown>][] = [
+      ['an owner refresh', f => f.appRead('explicit', 'mount')],
+      ['a delivery write', f => f.outcomes.settle(record('thr_ah5x0', 'thr_ad5'), { state: 'failed', at: 107 } as never)],
+      ['a busy helper', f => f.update('thr_ah6x1', { status: 'active' }, 'thread.active')],
+      ['an unarchived helper', f => f.update('thr_ah8x2', { archivedAt: null }, 'thread.unarchived')],
+      ['a deleted helper', f => f.remove('thr_ah9x0')],
+    ];
+    for (const [name, step] of steps) {
+      await both(step, cached, reference);
+      const [a, b] = [(await cached.measure()).state, (await reference.measure()).state];
+      expect(plain(a), name).toEqual(plain(b));
+    }
+    const progress = helpers(await states(cached, reference));
+    expect([progress['thr_ah5x0'], progress['thr_ah6x1'], progress['thr_ah9x0']]).toEqual([undefined, undefined, undefined]);
+    expect(progress['thr_ah1x0']).toBe('failure');
+  } finally { await cached.close(); await reference.close(); }
+}, 60_000);
+
 // `visible`: the change shows in ProjectState, or (`unread`: an archived thread's plan and parent feed no row here, and
 // stock plans are never read for an archived thread, loss L7) neither build reads that thread's plan.
 it.each<[string, (f: Fixture) => Promise<unknown>, 'state' | `unread:${string}`]>([
@@ -113,7 +143,7 @@ it('reads live threads, and every caller other than the project display build, f
 
 // An archived row that changes without a host event (no known core path does this) keeps its settled row until an owner
 // refresh or the one-hour bound; the refresh re-reads it and every fingerprinted fact under it.
-it('re-reads an archived row changed without an event on the next owner refresh', async () => {
+it('re-reads an archived row changed without an event on the next owner (CLI) refresh', async () => {
   const f = await archivedFixture(SMALL);
   try {
     await f.measure(); await f.measure();
@@ -122,7 +152,7 @@ it('re-reads an archived row changed without an event on the next owner refresh'
       const at = f.planIds.length;
       await f.measure();
       expect(f.planIds.slice(at).filter(x => x.startsWith('thr_a'))).toEqual([]);
-      await f.measure(() => f.appRead('explicit', 'mount'));
+      await f.measure(() => f.reads.projectState('proj_test', 'explicit', 'cli'));
       const after = f.planIds.length;
       await f.measure();
       expect(f.planIds.slice(after).filter(x => x.startsWith('thr_a'))).toEqual([]);
@@ -132,7 +162,7 @@ it('re-reads an archived row changed without an event on the next owner refresh'
 }, 60_000);
 
 // A writer this process cannot see (bb-core's rollback restore, a harness writing SQLite): settled reads diverge
-// until an explicit or recovery build, which reads the host and re-seeds them.
+// until a refresh build (the CLI, or the kept state's background refresh), which reads the host and re-seeds them.
 // RPC answers carry content versions (`versioned-project-state`); direct reads do not. Compare the facts.
 const plain = (state: ProjectState) => { const { version: _v, sectionVersions: _s, ...facts } = state as ProjectState & { version?: string; sectionVersions?: unknown }; return facts; };
 const diverged = async () => {
@@ -147,8 +177,6 @@ const diverged = async () => {
   return { cached, reference, truth };
 };
 it.each<[string, (f: Fixture) => Promise<ProjectState>]>([
-  ['the app mount read', f => f.appRead('explicit', 'mount')],
-  ['the app retry', f => f.appRead('explicit', 'retry')],
   ['the CLI', f => f.reads.projectState('proj_test', 'explicit', 'cli')],
 ])('%s repairs a diverged board', async (_name, repair) => {
   const { cached, reference, truth } = await diverged();
@@ -157,6 +185,16 @@ it.each<[string, (f: Fixture) => Promise<ProjectState>]>([
     const after = await cached.measure();
     expect(plain(after.state)).toEqual(truth);
     expect(after.keys.filter(k => k.includes('thr_a'))).toEqual([]);
+  } finally { await cached.close(); await reference.close(); }
+}, 60_000);
+
+// Kept display state trade-off (README § Kept display state): an app mount or retry no longer refreshes; the background
+// refresh repairs within KEPT_REFRESH_MS (pinned in kept-state.test.ts).
+it.each<[string, StateRecoveryCause]>([['the app mount read', 'mount'], ['the app retry', 'retry']])('%s builds settled, without a refresh', async (_name, recovery) => {
+  const { cached, reference } = await diverged();
+  try {
+    const read = await cached.measure(() => cached.appRead('explicit', recovery));
+    expect(read.keys.filter(k => k.includes('thr_a'))).toEqual([]);
   } finally { await cached.close(); await reference.close(); }
 }, 60_000);
 
@@ -173,8 +211,8 @@ it.each<[string, StateReadCaller, StateRecoveryCause | undefined]>([
 }, 60_000);
 
 it.each<[string, (f: Fixture) => Promise<ProjectState>]>([
-  ['shares a queued event follow-up', f => f.reads.projectState('proj_test', 'explicit', 'explicit', 'mount')],
-  ['asks in display mode', f => f.reads.projectState('proj_test', 'display', 'explicit')],
+  ['shares a queued event follow-up', f => f.reads.projectState('proj_test', 'explicit', 'cli')],
+  ['asks in display mode', f => f.reads.projectState('proj_test', 'display', 'cli')],
 ])('an owner refresh that %s still refreshes', async (_name, repair) => {
   const { cached, reference, truth } = await diverged();
   try {
@@ -229,7 +267,7 @@ it.each(['cold', 'refresh', 'steady'] as const)('keeps a thread created and arch
       await cached.update('thr_new', { archivedAt: 980 }, 'thread.archived');
     };
     if (when === 'steady') await reference.update('thr_ld2', { archivedAt: 900 });
-    await cached.measure(when === 'refresh' ? () => cached.appRead('explicit', 'mount') : undefined);
+    await cached.measure(when === 'refresh' ? () => cached.reads.projectState('proj_test', 'explicit', 'cli') : undefined);
     expect(armed).toBe(false);
     if (!reference.rows.some(r => r.id === 'thr_new')) await reference.add({ id: 'thr_new', projectId: 'proj_test', parentThreadId: 'coord', status: 'idle', updatedAt: 970, archivedAt: 980, title: 'Born archived' }, { projectChild: true, coordinatorThreadId: 'coord', resolved: true });
     const after = await states(cached, reference);

@@ -1,0 +1,36 @@
+{
+ "source": "accept 527c84df upgrade from 7c0d4f84, run 2 (2026-12-05): kv-before.json, kv-after.json and provider-restart-after.json, rows of the interrupted thread only",
+ "before": [
+  {
+   "key": "route-outcome-observed:activity/thr_ep33z4ytru",
+   "value": "{\"updatedAt\":1796490473281,\"status\":\"active\"}",
+   "updated_at": 1796490491650
+  },
+  {
+   "key": "route-outcome-observed:host/thr_ep33z4ytru",
+   "value": "{\"seq\":6,\"requests\":{\"creq_c7sbp8bk4e\":{\"kind\":\"work\",\"seq\":1}},\"turns\":[{\"id\":\"dad6886d94-t1\",\"kind\":\"work\",\"seq\":1,\"running\":true,\"requestId\":\"creq_c7sbp8bk4e\"}],\"active\":{\"id\":\"dad6886d94-t1\",\"kind\":\"work\",\"seq\":1,\"running\":true,\"requestId\":\"creq_c7sbp8bk4e\"},\"latest\":{\"id\":\"dad6886d94-t1\",\"kind\":\"work\",\"seq\":1,\"running\":true,\"requestId\":\"creq_c7sbp8bk4e\"},\"latestWork\":{\"id\":\"dad6886d94-t1\",\"kind\":\"work\",\"seq\":1,\"running\":true,\"requestId\":\"creq_c7sbp8bk4e\"}}",
+   "updated_at": 1796490473287
+  }
+ ],
+ "after": [
+  {
+   "key": "route-outcome-observed:activity/thr_ep33z4ytru",
+   "value": "{\"updatedAt\":1796490831281,\"status\":\"error\"}",
+   "updated_at": 1796490831584
+  },
+  {
+   "key": "route-outcome-observed:host/thr_ep33z4ytru",
+   "value": "{\"seq\":11,\"requests\":{\"creq_c7sbp8bk4e\":{\"kind\":\"work\",\"seq\":1}},\"turns\":[{\"id\":\"dad6886d94-t1\",\"kind\":\"work\",\"seq\":1,\"running\":false,\"requestId\":\"creq_c7sbp8bk4e\",\"endedAt\":1796490831282}],\"latest\":{\"id\":\"dad6886d94-t1\",\"kind\":\"work\",\"seq\":1,\"running\":false,\"requestId\":\"creq_c7sbp8bk4e\",\"endedAt\":1796490831282},\"latestWork\":{\"id\":\"dad6886d94-t1\",\"kind\":\"work\",\"seq\":1,\"running\":false,\"requestId\":\"creq_c7sbp8bk4e\",\"endedAt\":1796490831282}}",
+   "updated_at": 1796490831488
+  }
+ ],
+ "restart": {
+  "phase": "after",
+  "threadId": "thr_ep33z4ytru",
+  "turnId": "dad6886d94-t1",
+  "interactionId": "pint_6re64n2vmy",
+  "startedAt": 1796490828438,
+  "interruptedAt": 1796490831283,
+  "observedAt": 1796490899514
+ }
+}

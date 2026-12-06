@@ -12,7 +12,9 @@ export interface VirtualClock {
 }
 export function installVirtualClock(epochMs=10_000_000):VirtualClock {
  if(vi.isFakeTimers())throw Error('Install one H0 virtual clock per scenario');
- vi.useFakeTimers({toFake:['Date','performance','setTimeout','clearTimeout','setInterval','clearInterval']});
+ // setImmediate is virtual too: a real event-loop turn (`turnEventLoop`) costs microseconds, but parked on a real one a walk
+ // lets `advanceTimersByTimeAsync` jump the virtual clock up to its whole step, billing each turn as up to a second.
+ vi.useFakeTimers({toFake:['Date','performance','setImmediate','setTimeout','clearTimeout','setInterval','clearInterval']});
  vi.setSystemTime(epochMs);
  const timer=setTimeout,interval=setInterval;
  const timeoutSpy=vi.spyOn(globalThis,'setTimeout').mockImplementation(((fn:(...args:unknown[])=>void,ms?:number,...args:unknown[])=>timer(AsyncResource.bind(fn),ms,...args)) as typeof setTimeout);

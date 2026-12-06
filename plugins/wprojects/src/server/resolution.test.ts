@@ -171,3 +171,14 @@ it.each(['metadataBatch','transitionKey'] as const)('preserves the source of a s
   await expect(result).rejects.toBeInstanceOf(SharedReadError);
   await expect(result).rejects.toMatchObject({message:source+' failed: read unavailable',cause});
 });
+
+it('locates a gate batch from the thread index, with no full host thread read per thread',async()=>{
+  const {adapter,service,rows}=fixture();
+  adapter.metadataBatch=vi.fn(async(ids:readonly string[])=>Object.fromEntries(ids.map(id=>[id,id==='child'?{coordinatorThreadId:'coord'}:{}])));
+  adapter.threadRow=vi.fn(async(id:string)=>rows.find(r=>r.id===id)??null);
+  const result=await service.batch(['child','sibling','unrelated']);
+  expect(adapter.getThread).not.toHaveBeenCalled();
+  expect([...Object.keys(result.gates),...result.errors].sort()).toEqual(['child','sibling','unrelated']);
+  expect(result.gates.unrelated).toMatchObject({projectId:'p',threadId:'unrelated',resolved:false,pending:false});
+  expect(adapter.threadRow).toHaveBeenCalledWith('coord');
+});

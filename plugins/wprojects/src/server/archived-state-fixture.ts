@@ -12,7 +12,15 @@ import type { BrainStore } from './brain';
 import type { Protocol } from './protocol';
 import type { ProjectConfig, ProjectState } from '../types';
 
-export interface ArchivedFixtureOptions { archivedDirections: number; helpersPerArchived: number; liveDirections: number; helpersPerLive: number }
+export interface ArchivedFixtureOptions {
+  archivedDirections: number; helpersPerArchived: number; liveDirections: number; helpersPerLive: number;
+  /** Threads whose accepted outcome is a failure rather than a result. */
+  failed?: readonly string[];
+  /** Simulated host round trip per SDK thread call (benchmarks): models daily's IPC and contention. */
+  hostLatencyMs?: number;
+  /** Kept display state on (default off: these tests pin what one build reads). */
+  kept?: boolean;
+}
 type Row = ReturnType<typeof makeThreadResponse> & { activity: { activeBackgroundCommandCount: number; activeBackgroundAgentCount: number }; queuedWork: 'none'; hasPendingInteraction: boolean };
 
 const NOW = 1_000_000;
@@ -53,24 +61,27 @@ export async function archivedFixture(o: ArchivedFixtureOptions & { settled?: bo
     { seq: 3, createdAt: 102, type: 'turn/input/accepted', scope: { kind: 'turn', turnId: 'work' }, data: { clientRequestId: 'request' } },
     ...(index.get(threadId)?.status === 'active' ? [] : [{ seq: 4, createdAt: 103, type: 'turn/completed', scope: { kind: 'turn', turnId: 'work' }, data: { status: 'completed' } }]),
   ].map(e => ({ ...e, threadId }));
+  const lag = () => o.hostLatencyMs ? new Promise<void>(resolve => setTimeout(resolve, o.hostLatencyMs)) : undefined;
   const host = createFakePluginHost({ pluginId: 'wprojects', sdk: { threads: {
-    get: async ({ threadId }) => index.get(threadId)!,
+    get: async ({ threadId }) => { await lag(); return index.get(threadId)!; },
     list: async ({ offset = 0, limit = 200, threadIds, archived }) => {
+      await lag();
       const all = archived === true ? rows.filter(r => r.archivedAt != null) : archived === false ? rows.filter(r => r.archivedAt == null) : rows;
       const page = (threadIds ? all.filter(r => threadIds.includes(r.id)) : all.slice(offset, offset + limit)).map(r => ({ ...r }));
       // The host has answered; what `afterList` does happens before the answer reaches the plugin.
       await hooks.afterList?.({ threadIds, archived });
       return page;
     },
-    defaultExecutionOptions: async () => ({ ...execution } as any),
+    defaultExecutionOptions: async () => { await lag(); return { ...execution } as any; },
     events: { list: async ({ threadId, afterSeq = '0', types, order = 'asc', limit = 100 }) => {
+      await lag();
       const list = events(threadId).filter(e => e.seq > Number(afterSeq) && (!types || types.some(t => t === e.type)));
       return (order === 'desc' ? list.reverse() : list).slice(0, Number(limit)) as any;
     } },
     queuedMessages: { list: async () => [] },
     queue: { list: async () => [] },
-    experimental_listPluginMetadata: async ({ threadIds }) => ({ threads: threadIds.map(threadId => ({ threadId, metadata: meta.get(threadId) ?? {} })) }),
-    getPluginMetadata: async ({ threadId }) => meta.get(threadId) ?? {},
+    experimental_listPluginMetadata: async ({ threadIds }) => (await lag(), { threads: threadIds.map(threadId => ({ threadId, metadata: meta.get(threadId) ?? {} })) }),
+    getPluginMetadata: async ({ threadId }) => { await lag(); return meta.get(threadId) ?? {}; },
     updatePluginMetadata: async ({ threadId, set, remove }) => {
       const next = { ...(meta.get(threadId) ?? {}), ...set };
       for (const key of remove ?? []) delete next[key];
@@ -85,16 +96,16 @@ export async function archivedFixture(o: ArchivedFixtureOptions & { settled?: bo
   const plans = (id: string) => planOverrides.get(id) ?? ({ threadId: id, revision: 1, current: id.startsWith('thr_l') ? { title: 'Plan', steps: [{ step: 'One', status: 'in_progress' }] } : null, previousPlans: [], historyTruncated: false, unboundInteractionIds: [], attentionInteractionIds: [], ownAttention: 'none' });
   const planIds: string[] = [];
   a.readThreadPlans = async (ids: string[]) => { planIds.push(...ids); return { plans: Object.fromEntries(ids.map(id => [id, plans(id)])), errors: {} }; };
-  // Results: every archived thread and live idle helper has an accepted result for its completed turn.
+  // Results: every archived thread and live idle helper has an accepted result (or `failed` failure) for its completed turn.
   for (const r of rows.slice(1)) if (r.status === 'idle' && (r.archivedAt != null || r.id.startsWith('thr_lh'))) {
-    const record = { version: 1 as const, projectId: 'proj_test', threadId: r.id, parentId: r.parentThreadId!, turnId: 'work', outcomeId: outcomeKey(OUTCOME_PREFIXES.record, 'proj_test', r.id, 'work', 'fixture'), createdAt: 104, kind: 'result' as const, summary: `Result of ${r.id}`, evidence: [], implications: [] };
+    const record = { version: 1 as const, projectId: 'proj_test', threadId: r.id, parentId: r.parentThreadId!, turnId: 'work', outcomeId: outcomeKey(OUTCOME_PREFIXES.record, 'proj_test', r.id, 'work', 'fixture'), createdAt: 104, kind: o.failed?.includes(r.id) ? 'failure' as const : 'result' as const, summary: `Result of ${r.id}`, evidence: [], implications: [] };
     await outcomes.insert(record); await outcomes.settle(record, { state: 'accepted', at: 105 });
   }
   const config = { projectId: 'proj_test', coordinatorThreadId: 'coord', caps: {}, limits: {}, paused: false } as ProjectConfig;
   const brain = { isEnabled: () => true, read: async () => config, path: () => '/synthetic' } as unknown as BrainStore;
   const router = new Router(a, brain, () => NOW, () => {}, (_projectId, job) => job());
   const protocol = { observe: <T,>(read: () => Promise<T>) => a.displayObservation!(read), queues: { view: vi.fn(async () => undefined) }, counters: async () => ({ spawnsUsed: 0 }), models: { read: async () => ({ implicit: false, excluded: [] }) }, router, rotation: { state: async () => undefined } } as unknown as Protocol;
-  const reads = createProjectReads({ adapter: a, runtime: serverRuntime(host.bb), brain, protocol, reconcile: () => {}, labelNotice: () => undefined, recoverCoordinator: async () => {} });
+  const reads = createProjectReads({ adapter: a, runtime: serverRuntime(host.bb), brain, protocol, reconcile: () => {}, labelNotice: () => undefined, recoverCoordinator: async () => {}, keep: o.kept ?? false });
   // The app's read: `project-state-owner` → `useProjectState` → RPC `state` with `fresh: true` and the tick's caller.
   const rpc = taskRpc({ bb: host.bb, adapter: a, brain, protocol, state: reads.state, projectState: reads.projectState } as unknown as ServerCtx);
   const appRead = (caller: StateReadCaller = 'event', recovery?: StateRecoveryCause) => rpc.state({ threadId: 'coord', fresh: true, caller, ...(recovery ? { recovery } : {}) }) as Promise<ProjectState>;

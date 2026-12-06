@@ -86,7 +86,8 @@ it('keeps a known task snapshot while Back revalidates server state',()=>{
  const confirmed=world.state;
  world.state=null;world.stateStatus='loading';const back=render(content());
  const held=screen.getByTestId('row');
- expect(screen.getByText('Last known tasks; refreshing…')).toBeTruthy();
+ // The held rows are the answer while Back revalidates; the board shows no loading text over them.
+ expect(screen.queryByText('Last known tasks; refreshing…')).toBeNull();
  world.state=confirmed;world.stateStatus='ready';back.rerender(content());
  expect(screen.getByTestId('row')).toBe(held);
  expect(screen.queryByText('Last known tasks; refreshing…')).toBeNull();

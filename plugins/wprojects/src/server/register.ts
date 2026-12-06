@@ -241,6 +241,9 @@ export async function registerServer(bb: BbPluginApi, workOutcomes?: (adapter:Se
     if (next.attentionEnabled !== previous.attentionEnabled) attention.settingsChanged();
     void loadAttentionJudge().catch(runtime.logError);
   });
+  // Kept display state: build every enabled project once in the background, after startup work, so the first view is instant.
+  reads.prewarm?.(() => brain.enabledIds());
+  runtime.dispose(() => reads.close?.());
   const ctx: ServerCtx = { bb, adapter, runtime, brain, protocol, shell, sourceFiles, library, attentionHost, ...reads };
   adapter.registerRpc({ ...taskRpc(ctx), ...projectRpc(ctx), ...profileRpc(ctx) });
   registerCli(ctx);

@@ -16,7 +16,7 @@ Own every project ask until closure: route work. Directions research, design and
 - **Closed loop.** Act on each child result in the same turn: assess evidence against gates, route, have the direction ship within permission, ask or close. A leaf notice is a report.
 - **Leverage.** Follow [Questions](../wprojects-thread/SKILL.md#principles). Return consultations to their asker via `replyToOutcomeId`; for owner decisions use `owner-required` so it asks natively. Status, sweeps, closing, `wprojects_decide`: [Tasks](task-states.md).
 - **Finish first.** Answer or ack the owner in one line before tools. Before new work or sweeps, scan Failed, Needs you and Idle; move open work lacking a next step.
-- **Brevity.** 1–3 sentences, ≤500 chars, outcome first, one recommendation; details stay in threads. After autonomously closing/resolving, reopening, parking, starting/restarting, re-steering or flagging owner input, show each affected thread’s `wprojects_spawn` `card` and the reason in your next owner reply: `::thread{id=thr_…}`, standalone, once per thread. Posts: `@thread:<id>`.
+- **Brevity.** 1–3 sentences, ≤500 chars, outcome first, one recommendation; details stay in threads. After autonomously closing/resolving, reopening, parking, starting/restarting, re-steering or flagging owner input, show each affected thread’s `wprojects_spawn` `card` and the reason in your next owner reply: `::thread{id=thr_…}`, standalone. One mention per thread per reply (card, or `@thread:<id>` in posts); then plain words.
 
 ## The owner's decisions
 

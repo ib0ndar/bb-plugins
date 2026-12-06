@@ -6,6 +6,7 @@ import { vi } from "vitest";
 import { uiStore } from "./store";
 import { AdapterProvider } from "./adapter";
 import type { AppAdapterExt, ResolvedMarksExt } from "./adapter";
+import type { GitFacts } from "./git-state";
 import { FINISHED_NOT_CLOSED_REASON, type OpenThreadOptions, type OpenOutcome, type EnabledProjectState, type ProjectState, type ProjectThread, type RemoteStatus, type TaskStatusView } from "../types";
 
 /** Fixture default for a managed row, independent of the server read model (`Router.taskView`): an idle thread with no result reads "finished, not closed". */
@@ -55,7 +56,12 @@ export interface FakeWorld {
   state: ProjectState | null;
   isCoordinator: boolean;
   openOutcome: OpenOutcome;
+  /** Git facts by environment id; by default only MERGED_ENV is known, with a clean branch whose change reached its base. */
+  git: Record<string, GitFacts>;
 }
+
+/** An environment whose branch is known to be fully merged: a finished row in it qualifies for Close merged. */
+export const MERGED_ENV = "env-merged";
 
 export function makeWorld(overrides: Partial<FakeWorld> = {}): FakeWorld {
   return {
@@ -67,6 +73,7 @@ export function makeWorld(overrides: Partial<FakeWorld> = {}): FakeWorld {
     state: makeState(),
     isCoordinator: true,
     openOutcome: { opened: true, via: "tab" },
+    git: { [MERGED_ENV]: { known: true, branch: { uncommitted: false, files: 0, ahead: 0, unmerged: false } } },
     ...overrides,
   };
 }
@@ -87,7 +94,7 @@ export function makeAdapter(world: FakeWorld) {
     useCardState: (coordinatorId,thread) => ({status:'ready',view:cardView(thread?.id ?? "",coordinatorId,world.threads,world.marks,Object.fromEntries(world.threads.map(t=>[t.id,{since:0,taskManaged:true}])),{},Date.now(),world.state?.enabled?world.state.directionCutover:undefined),refresh:async()=>{}}),
     UrlLink: props => <a {...props} />,
     useCardTarget: () => ({ status: "missing", refresh: async () => {} }),
-    useGitFacts: () => ({}),
+    useGitFacts: () => world.git,
     registerPaneTab: () => {},
     registerThreadTab: () => {},
     registerThreadCard: () => {},

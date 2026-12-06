@@ -1,45 +1,48 @@
 vi.mock('./ThreadAppearance',()=>({useThreadAppearance:()=>undefined}));
 // @vitest-environment jsdom
-import {afterEach,beforeEach,expect,it,vi} from 'vitest';
+import {afterEach,expect,it,vi} from 'vitest';
 import {cleanup,render,screen,fireEvent} from '@testing-library/react';
-const state=vi.hoisted(()=>({visible:true,count:0,agents:{needsYou:0,failed:0,working:0,ready:0,waiting:0,resolved:0},error:'',countsStatus:'',countsBadge:'',open:vi.fn(),retry:vi.fn()}));
-vi.mock('../bb-adapter-app',()=>({useThreadsHeader:()=>state,useShellData:()=>({data:undefined}),ShellIcon:()=>null,useProjectPresentation:()=>undefined}));
+const state=vi.hoisted(()=>({header:{visible:true,accentVisible:true,coordinatorId:'coord' as string|undefined,open:vi.fn()},board:false,turns:[] as {group:string}[]|undefined}));
+vi.mock('../bb-adapter-app',()=>({useThreadsHeader:()=>state.header,useBoardTabVisible:()=>state.board,useShellData:()=>({data:undefined}),ShellIcon:()=>null,useProjectPresentation:()=>undefined}));
+vi.mock('./project-turns',()=>({useProjectTurnsFor:()=>({turns:state.turns})}));
 import {ThreadsHeaderButton} from './ThreadsHeaderButton';
-let resize:()=>void;
-beforeEach(()=>vi.stubGlobal('ResizeObserver',class {constructor(callback:()=>void){resize=callback;}observe(){}disconnect(){}}));
-afterEach(()=>{cleanup();state.visible=true;state.error='';state.countsStatus='';state.countsBadge='';state.count=0;Object.assign(state.agents,{ready:0,working:0,needsYou:0,failed:0});vi.clearAllMocks();vi.restoreAllMocks();vi.unstubAllGlobals();});
-it.each([[0,'Tasks'],[1,'Tasks, 1 needs you'],[2,'Tasks, 2 needs you']])('names and signals count %i',(count,name)=>{
- state.count=count;state.agents.needsYou=count;
- render(<ThreadsHeaderButton threadId="thr_test" projectId="proj_test" isCompactViewport={false}/>);
- const button=screen.getByRole('button',{name});
- expect(button.classList.contains('wp-threads-attention')).toBe(false);
- expect(button.textContent).toContain(count>0 ? `${count}` : '');fireEvent.click(button);expect(state.open).toHaveBeenCalledOnce();
-});
-it('hides unmanaged threads',()=>{state.visible=false;render(<ThreadsHeaderButton threadId="thr_plain" projectId={null} isCompactViewport={false}/>);expect(screen.queryByRole('button')).toBeNull();});
-it('keeps only the failure mark in the header and retries the aggregate from its popover',()=>{
- state.error='RPC aggregate failure';render(<ThreadsHeaderButton threadId="thr_child" projectId="proj_test" isCompactViewport/>);
- const trigger=screen.getByRole('button',{name:'Task status unavailable'});
- expect(trigger.querySelector('[data-state="failed"]')).toBeTruthy();
- const panel=document.getElementById(trigger.getAttribute('popovertarget')!)!;
- expect(panel.getAttribute('popover')).toBe('auto');
- expect(screen.getByText('RPC aggregate failure').closest('[popover]')).toBe(panel);
- fireEvent.click(screen.getByRole('button',{name:'Try again'}));expect(state.retry).toHaveBeenCalledOnce();expect(state.open).not.toHaveBeenCalled();
- expect(screen.getByRole('button',{name:'Tasks'}).classList.contains('wp-threads-compact')).toBe(true);
-});
-it('keeps all nonzero Task counts numeric at every viewport size',()=>{
- Object.assign(state.agents,{ready:7,working:2,needsYou:2,failed:1});
- const view=render(<ThreadsHeaderButton threadId="thr_test" projectId="proj_test" isCompactViewport={false}/>);
- const button=screen.getByRole('button',{name:'Tasks, 7 idle, 2 tasks working, 2 needs you, 1 failed'});
- expect(button.textContent).toBe('7221');
- expect(button.querySelectorAll('[data-pulse-state]')).toHaveLength(4);
- expect(screen.queryByText(/Project limit/)).toBeNull();
- view.rerender(<ThreadsHeaderButton threadId="thr_test" projectId="proj_test" isCompactViewport/>);
- expect(button.textContent).toBe('7221');
+
+const yourTurn=(n:number)=>Array.from({length:n},()=>({group:'Your turn'}));
+const header=()=> <ThreadsHeaderButton threadId="thr_test" projectId="proj_test" isCompactViewport={false}/>;
+afterEach(()=>{cleanup();state.header.visible=true;state.header.coordinatorId='coord';state.board=false;state.turns=[];vi.clearAllMocks();});
+
+it('shows one "your turn N" mark from the board turns and opens the Task Board',()=>{
+  state.turns=[...yourTurn(2),{group:'On hold'},{group:'Continuing without you'}];
+  render(header());
+  const button=screen.getByRole('button',{name:'Your turn: 2. Open Task Board'});
+  expect(button.textContent).toBe('2');
+  expect(button.querySelector('[data-mark="needsYou"]')).toBeTruthy();
+  fireEvent.click(button);expect(state.header.open).toHaveBeenCalledOnce();
 });
 
-it.each(['Updating task counts; showing last known counts.','Task counts may be stale; refresh failed.'])('describes retained header numbers: %s',status=>{
- state.countsStatus=status;state.countsBadge=status.startsWith('Updating')?'Updating':'Last known';state.agents.working=3;
- render(<ThreadsHeaderButton threadId="thr_test" projectId="proj_test" isCompactViewport={false}/>);
- const button=screen.getByRole('button',{name:`Tasks, 3 tasks working. ${status}`});
- expect(button.textContent).toBe(`3${state.countsBadge}`);expect(button.title).toBe(status);expect(button.closest('[data-wp-counts-stale]')).toBeTruthy();
+it('shows nothing when nothing needs the owner',()=>{
+  state.turns=[{group:'On hold'},{group:'Finished'}];
+  render(header());
+  expect(screen.queryByRole('button')).toBeNull();
+});
+
+it('hides the mark while the Task Board tab is showing',()=>{
+  state.turns=yourTurn(1);state.board=true;
+  const view=render(header());
+  expect(screen.queryByRole('button')).toBeNull();
+  state.board=false;view.rerender(header());
+  expect(screen.getByRole('button',{name:'Your turn: 1. Open Task Board'})).toBeTruthy();
+});
+
+it('keeps the last count while the turns are being read',()=>{
+  state.turns=yourTurn(3);
+  const view=render(header());
+  state.turns=undefined;view.rerender(header());
+  expect(screen.getByRole('button',{name:'Your turn: 3. Open Task Board'}).textContent).toBe('3');
+});
+
+it('hides unmanaged threads',()=>{
+  state.header.visible=false;state.header.coordinatorId=undefined;state.turns=yourTurn(1);
+  render(<ThreadsHeaderButton threadId="thr_plain" projectId={null} isCompactViewport={false}/>);
+  expect(screen.queryByRole('button')).toBeNull();
 });

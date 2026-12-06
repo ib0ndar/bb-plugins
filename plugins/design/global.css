@@ -1,0 +1,82 @@
+/*
+ * Global normalisation: puts bb's own shell and third-party plugins on the tokens (./tokens.css,
+ * rules in ./DESIGN.md). Nothing here styles an element our plugins draw: those use the tokens in
+ * their own CSS.
+ *
+ * `:root:root` (0,2,0) is above bb's `:root, .light` / `.dark` and the theme's `:root`, so a value
+ * does not depend on which stylesheet the host injected last.
+ *
+ * The element rules key on bb's markup (data-* hooks, test ids and, in section 4, a few of its
+ * utility class names; checked on bb 0.51.1). A bb update that renames one makes that rule stop
+ * matching and bb's own look returns.
+ */
+
+/* 1. Variables bb and every Tailwind-built plugin already read. */
+:root:root {
+  /* bb derives its radii from one variable: sm = r - 4, md = r - 2, lg = r, xl = r + 4. */
+  --radius: var(--ds-r);
+  /* Hover and selected: tints of the text colour (7.5% and 15%). */
+  --state-hover: var(--ds-hover);
+  --state-active: var(--ds-selected);
+  /* Navigation rail and bb's own sidebar rows sit on the control grid. */
+  --bb-sidebar-control-size: var(--ds-ctl);
+  --bb-sidebar-control-icon-size: var(--ds-ico-lg);
+  --bb-sidebar-row-height: var(--ds-ctl);
+}
+/* The phone grid pairs a 48 control with a 24 icon, in the rail too. */
+@media (max-width: 767.98px) and (pointer: coarse) {
+  :root:root {
+    --bb-sidebar-control-icon-size: var(--ds-ico);
+  }
+}
+
+/* 2. Shell controls on the control grid: chat header, sidebar header and footer, and the action
+      buttons of the right-panel strip. bb draws them 28 on a desktop.
+      Of the right-panel strip only its own actions are named: "Open new tab" and the group at its
+      end (maximize, hide). The tabs, a tab's close button and the zero-width "Scroll tabs" buttons
+      inside the tab strip keep bb's sizes: a minimum size there opens a hidden button and pushes
+      the tabs. */
+header button:has(> :is([data-icon-root], svg):only-child),
+[data-sidebar="trigger"],
+[data-testid="app-sidebar-top-reserve-row"] button,
+[data-sidebar="footer"] [data-sidebar="menu-button"],
+[data-testid="thread-secondary-panel-top-chrome"] [data-panel-new-tab],
+[data-testid="thread-secondary-panel-top-chrome"] > div:last-child > button {
+  min-width: var(--ds-ctl) !important;
+  min-height: var(--ds-ctl) !important;
+}
+[data-testid="thread-secondary-panel-top-chrome"] [data-panel-new-tab] :is([data-icon-root], svg),
+[data-testid="thread-secondary-panel-top-chrome"] > div:last-child > button :is([data-icon-root], svg) {
+  width: var(--ds-ico) !important;
+  height: var(--ds-ico) !important;
+}
+
+/* 3. Shape outliers: a control inside the layout is a rounded square, never a circle. */
+[data-testid="sidebar-update-button"] {
+  border-radius: var(--ds-r-md) !important;
+}
+
+/* 4. Overlays: menu, popover, dropdown list, bottom sheet. bb portals them with
+      [data-bb-portaled-overlay]; their radii and tints already follow section 1 (container md,
+      row sm, hover 7.5%, selected segment and open submenu 15%). */
+/* A popover is one surface. bb paints the sticky section headers ("Model", "Reasoning") and the
+   provider strip of the model picker with the page colour, which reads as filled bars wherever the
+   theme's popover differs from its page. */
+.bg-popover :is(.sticky, [role="group"]).bg-background {
+  background-color: var(--popover) !important;
+}
+/* A row of a menu or of a popover list is a list row: control height, UI text. bb draws it 26 high
+   with 12 px text. The second selector is bb's row that carries no role (model, "Fast mode",
+   "Hand off"). */
+[data-bb-portaled-overlay] :is([role^="menuitem"], .rounded-sm.px-2.text-xs) {
+  min-height: var(--ds-ctl) !important;
+  font-size: var(--ds-fs-ui) !important;
+  line-height: var(--ds-lh-ui) !important;
+}
+/* A dropdown trigger (label and chevron, as in Settings) is a control: bb draws it 28 high with
+   12 px text. */
+button[aria-haspopup].h-7.justify-between {
+  min-height: var(--ds-ctl) !important;
+  font-size: var(--ds-fs-ui) !important;
+  line-height: var(--ds-lh-ui) !important;
+}

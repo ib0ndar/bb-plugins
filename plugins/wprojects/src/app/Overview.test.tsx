@@ -1,11 +1,17 @@
 // @vitest-environment jsdom
-import {afterEach,expect,it,vi} from 'vitest';
+import {afterEach,beforeEach,expect,it,vi} from 'vitest';
 import {cleanup,fireEvent,render,screen} from '@testing-library/react';
 import {Overview} from './Overview';
-import {uiStore} from './store';
+import {overviewStore,uiStore} from './store';
 import {makeAdapter,makeWorld,makeThread,makeState,withAdapter} from './test-utils';
 import type {ThreadPlanView} from './thread-plans';
 afterEach(()=>{cleanup();uiStore.reset();vi.unstubAllGlobals();});
+// These tests read row content; On hold starts collapsed (owner, 2026-12-05), which turn-board.test covers.
+beforeEach(()=>{overviewStore('coord').toggleGroup('On hold');});
+// Board rows (owner, 2026-12-05): one line, the whole row opens the thread, progress is a 2px bar of segments.
+const parentCard=()=>screen.getByRole('button',{name:'Parent'}).closest('[data-testid=thread-card]') as HTMLElement;
+const bar=(row:Element=parentCard())=>Array.from(row.querySelectorAll('.wp-tr-bar i')).map(el=>el.getAttribute('data-status'));
+const done=(row?:Element)=>bar(row).filter(status=>status==='completed').length;
 function setup(){
  const world=makeWorld({threads:[makeThread({id:'parent',title:'Parent'}),makeThread({id:'helper',title:'Helper',parentId:'parent'}),makeThread({id:'archived',title:'Archived',archivedAt:1})],state:makeState({outcomes:{helper:{since:1,taskManaged:true,role:'reviewer'}}})});
  const {adapter,calls}=makeAdapter(world);
@@ -28,7 +34,8 @@ it('paints cold rows together with their banner and keeps them mounted during re
  const view=render(content());
  expect(screen.getByTestId('overview-loading')).toBeTruthy();
  expect(screen.queryByTestId('thread-card')).toBeNull();
- expect(screen.getByTestId('new-direction-button').hasAttribute('disabled')).toBe(true);
+ // "+ New" sits in the first group header, so it is absent until rows paint.
+ expect(screen.queryByTestId('new-direction-button')).toBeNull();
  world.state=makeState({paused:true});world.stateStatus='ready';view.rerender(content());
  const row=screen.getByTestId('thread-card');
  expect(screen.getByTestId('banner-paused')).toBeTruthy();
@@ -45,6 +52,7 @@ it('shows the canonical total while deferred history still gates global Next',()
  s.rerender();expect(demand).toHaveBeenLastCalledWith(false);
  expect(screen.queryByTestId('history-coverage')).toBeNull();
  expect(screen.queryByRole('button',{name:/Next:/})).toBeNull();
+ // Active rows are complete, so the heading counts them; deferred history does not change that count.
  expect(screen.getByRole('button',{name:/Your turn/}).textContent).toBe('Your turn');
  fireEvent.click(screen.getByRole('button',{name:'Load history'}));expect(demand).toHaveBeenLastCalledWith(true);
 });
@@ -55,9 +63,10 @@ it('groups rows and surfaces helper input on its parent without nested cards or 
  expect(screen.queryByText(/reviewer asks/)).toBeNull();expect(screen.queryByText('Info')).toBeNull();expect(screen.queryByText('Subthreads')).toBeNull();expect(screen.queryByRole('textbox')).toBeNull();
  expect(screen.queryByRole('heading',{name:'Threads'})).toBeNull();
 });
-it('B2 opens the parent chat without a separate Answer action',()=>{
- const s=setup();fireEvent.click(screen.getByRole('button',{name:'Parent'}));
- expect(s.calls.open).toHaveBeenCalledWith('parent',expect.objectContaining({target:'auto'}));expect(screen.queryByRole('button',{name:'Answer'})).toBeNull();
+it('B2 opens the asking thread from the row without a separate Answer action',()=>{
+ // The row lands on the question: the helper asks, so the row opens the helper (owner, 2026-12-05).
+ const s=setup();expect(screen.getByTestId('row').getAttribute('data-thread-id')).toBe('helper');fireEvent.click(screen.getByRole('button',{name:'Parent'}));
+ expect(s.calls.open).toHaveBeenCalledWith('helper',expect.objectContaining({target:'auto'}));expect(screen.queryByRole('button',{name:'Answer'})).toBeNull();
  expect(s.calls.open).toHaveBeenCalledOnce();
 });
 it('Resolved is collapsed; opening history never writes resolve or unarchive',()=>{
@@ -66,9 +75,10 @@ it('Resolved is collapsed; opening history never writes resolve or unarchive',()
 it('keeps direct task access on incomplete graph without an attention shortcut',()=>{
  const s=setup();s.adapter.useThreadPlans=()=>({status:'error',plans:{},requestedThreadIds:[],loadedThreadIds:[],errors:{},refresh:async()=>{}});s.rerender();expect(screen.queryByRole('button',{name:/Next:/})).toBeNull();expect(screen.queryByRole('button',{name:'Answer'})).toBeNull();fireEvent.click(screen.getByRole('button',{name:'Parent'}));expect(s.calls.open).toHaveBeenCalled();
 });
-it('keeps long flat steps, completed text, model tooltip and last result without Info',()=>{
+it('keeps long steps, completed text and the last result off the row; the title carries the full name',()=>{
  const s=setup();s.plans.parent!.ownAttention='failed';s.plans.helper!.ownAttention='none';s.plans.parent!.current!.items=[{id:'long',text:'Long step '.repeat(40),note:'Failure reason '.repeat(20),status:'failed',interactionIds:[]},{id:'done',text:'Completed text',status:'completed',interactionIds:[]}];s.world.threads[0]!.model='Model';s.world.state=makeState({lastResults:{parent:'Verified report'}});s.rerender();
- fireEvent.click(screen.getByRole('button',{name:'Toggle steps: Parent'}));expect(screen.getByText('Long step '.repeat(40).trim())).toBeTruthy();fireEvent.click(screen.getByRole('button',{name:'1 done'}));expect(screen.getByText('Completed text')).toBeTruthy();expect(screen.queryByText('Verified report')).toBeNull();expect(screen.getByRole('button',{name:'Parent'}).title).toBe('Parent');
+ expect(screen.queryByText('Long step '.repeat(40).trim())).toBeNull();expect(screen.queryByText('Completed text')).toBeNull();expect(screen.queryByText('Verified report')).toBeNull();
+ expect(bar()).toContain('failed');expect(done()).toBe(1);expect(screen.getByRole('button',{name:'Parent'}).title).toBe('Parent');
 });
 it('restores focus/scroll and reports opening refusal',()=>{
  const s=setup();const row=screen.getByRole('button',{name:'Parent'});row.focus();s.rerender();expect(document.activeElement).toBe(row);s.world.openOutcome={opened:false,reason:'unavailable'} as never;fireEvent.click(row);expect(screen.getByRole('alert')).toBeTruthy();
@@ -85,28 +95,27 @@ it('regroups and opens Resolved without stealing external focus or repeating Ans
 it.each(['idle','error'] as const)('does not label %s as Working',status=>{
  const s=setup();s.plans.helper!.ownAttention='none';s.world.threads[0]!.status=status;s.rerender();expect(screen.queryByTestId('group-Continuing without you')).toBeNull();
 });
-it('B2 retains progress and toggles the shared nine-step plan window',()=>{
+it('B2 retains progress as one bar for a nine-step plan and its helper',()=>{
  const s=setup();s.plans.parent!.current!.items=Array.from({length:9},(_,i)=>({id:String(i),text:'Step '+i,status:i<5?'completed':i===5?'in_progress':'pending',interactionIds:[]}));s.rerender();
- expect(screen.getByText('5/10')).toBeTruthy();fireEvent.click(screen.getByRole('button',{name:'Toggle steps: Parent'}));expect(screen.getByText('Step 5')).toBeTruthy();expect(screen.getByText('Step 5').closest('ol')?.className).toContain('flat-steps');
- fireEvent.click(screen.getByRole('button',{name:'Toggle steps: Parent'}));expect(screen.queryByText('Step 0')).toBeNull();
+ expect(bar()).toHaveLength(10);expect(done()).toBe(5);
+ expect(screen.queryByText('Step 5')).toBeNull();expect(screen.queryByText('5/10')).toBeNull();expect(screen.queryByRole('button',{name:'Toggle steps: Parent'})).toBeNull();
 });
-it('ready plans retain helper signals while archive loading is reported separately',()=>{
- const s=setup();s.adapter.useProjectThreads=()=>({status:'ready',threads:s.world.threads,archive:{status:'loading',retry:vi.fn()}});s.rerender();expect(screen.getByText('Loading archived threads...')).toBeTruthy();expect(screen.queryByRole('button',{name:/Next:/})).toBeNull();expect(screen.queryByRole('button',{name:'Answer'})).toBeNull();
+it('ready plans retain helper signals while archive loading shows no text',()=>{
+ const s=setup();s.adapter.useProjectThreads=()=>({status:'ready',threads:s.world.threads,archive:{status:'loading',retry:vi.fn()}});s.rerender();expect(screen.queryByText('Loading archived threads...')).toBeNull();expect(screen.queryByRole('button',{name:/Next:/})).toBeNull();expect(screen.queryByRole('button',{name:'Answer'})).toBeNull();
 });
 it('earlier and loop facts never invent Answer or Next after native input settles',()=>{
  const s=setup();s.plans.helper!.ownAttention='none';s.world.state=makeState({outcomes:{parent:{since:1,taskManaged:false,route:{loop:true,retrying:false,retried:false,failedTwice:false}}}});s.rerender();expect(screen.getByRole('button',{name:'Parent'}).title).toBe('Parent');expect(screen.queryByRole('button',{name:'Answer'})).toBeNull();expect(screen.queryByRole('button',{name:/Next:/})).toBeNull();expect(screen.queryByTestId('group-Your turn')).toBeNull();
 });
-it('closed errors stay in Resolved and helper-only asking rows have a keyboard expansion button',()=>{
+it('closed errors stay in Resolved and helper-only asking rows open the helper from the row',()=>{
  const s=setup();s.world.threads[2]!.status='error';s.plans.archived!.ownAttention='failed';s.plans.parent!.current=null;s.rerender();expect(screen.getByRole('region',{name:'Your turn'}).textContent).not.toContain('Archived');
- const expand=screen.getByRole('button',{name:'Toggle steps: Parent'});expect(expand.getAttribute('aria-expanded')).toBe('false');fireEvent.click(expand);expect(screen.getByRole('button',{name:'Helper'})).toBeTruthy();
+ const row=screen.getByRole('button',{name:'Parent'});expect(row.getAttribute('data-thread-id')).toBe('helper');
+ fireEvent.keyDown(row,{key:'Enter'});expect(s.calls.open).toHaveBeenLastCalledWith('helper',expect.anything());
  fireEvent.click(screen.getByRole('button',{name:/Resolved/}));expect(screen.getByRole('button',{name:'Archived'})).toBeTruthy();
 });
-
-it('Progress disclosure closes failed lists, completed plans stay visible in Stopped early',()=>{
- const s=setup();s.plans.helper!.ownAttention='none';s.plans.parent!.ownAttention='failed';s.rerender();expect(screen.queryByRole('list')).toBeNull();
- fireEvent.click(screen.getByRole('button',{name:'Toggle steps: Parent'}));expect(screen.getByRole('list')).toBeTruthy();fireEvent.click(screen.getByRole('button',{name:'Toggle steps: Parent'}));expect(screen.queryByRole('list')).toBeNull();
+it('failed and completed plans show as a bar without a list, and completed plans stay visible in Stopped early',()=>{
+ const s=setup();s.plans.helper!.ownAttention='none';s.plans.parent!.ownAttention='failed';s.rerender();expect(screen.queryByRole('list')).toBeNull();expect(bar()).toEqual(['failed','pending']);
  s.plans.parent!.ownAttention='none';s.plans.parent!.current!.items[0]!.status='completed';s.rerender();expect(screen.getByRole('button',{name:'Parent'})).toBeTruthy();expect(screen.getByRole('button',{name:/On hold/}).getAttribute('aria-expanded')).toBe('true');
- fireEvent.click(screen.getByRole('button',{name:'Toggle steps: Parent'}));expect(screen.getByText('Parent')).toBeTruthy();fireEvent.click(screen.getByRole('button',{name:'1 done'}));expect(screen.getByText('Current step parent')).toBeTruthy();expect(s.calls.setResolved).not.toHaveBeenCalled();
+ expect(screen.queryByRole('list')).toBeNull();expect(done()).toBe(1);expect(s.calls.setResolved).not.toHaveBeenCalled();
 });
 it('native refresh reuses displayed DTO without loading flicker',()=>{
  const s=setup();s.adapter.useThreadPlans=ids=>({status:'loading',plans:s.plans,requestedThreadIds:ids,loadedThreadIds:[],errors:{},refresh:async()=>{}});s.rerender();
@@ -114,31 +123,25 @@ it('native refresh reuses displayed DTO without loading flicker',()=>{
 });
 it('does not repaint rows for unchanged poll, clock or plan revision; actual step changes repaint',()=>{
  const s=setup();s.renders.mockClear();s.world.threads[0]!.updatedAt+=1;s.world.marks={unrelated:false,parent:false};s.plans.parent!.revision++;s.plans.parent!.current!.updatedAt++;s.world.state=structuredClone(s.world.state);s.rerender();expect(s.renders).not.toHaveBeenCalled();
- s.plans.parent!.current!.items[0]!.text='Changed actual step';s.rerender();expect(s.renders).toHaveBeenCalled();fireEvent.click(screen.getByRole('button',{name:'Toggle steps: Parent'}));expect(screen.getByText('Changed actual step')).toBeTruthy();
+ s.plans.parent!.current!.items[0]!.text='Changed actual step';s.rerender();expect(s.renders).toHaveBeenCalled();
 });
 it('segments group actual statuses monotonically and include helpers beyond twelve steps',()=>{
  const s=setup();const states=['pending','in_progress','completed','failed','needs_input'] as const;s.plans.parent!.current!.items=Array.from({length:15},(_,i)=>({id:String(i),text:'Step '+i,status:states[i%5]!,interactionIds:[]}));s.rerender();
- const row=screen.getByRole('button',{name:'Parent'}).closest('[data-testid=thread-card]')!;expect(row.querySelectorAll('.wp-progress-segments i')).toHaveLength(10);expect(row.querySelector('.wp-progress-count')!.textContent).toBe('3/16');
+ expect(bar()).toHaveLength(10);expect(screen.queryByText('3/16')).toBeNull();
 });
 it.each([{root:'active',helper:'idle'},{root:'starting',helper:'idle'},{root:'idle',helper:'active'},{root:'idle',helper:'starting'},{root:'idle',helper:'pending'},{root:'idle',helper:'stopping'}] as const)('keeps completed plans visible while root=$root or helper=$helper runs',({root,helper})=>{
  const s=setup();s.plans.helper!.ownAttention='none';s.plans.parent!.current!.items[0]!.status='completed';s.world.threads[0]!.status=root;s.world.threads[1]!.status=helper;s.rerender();
- expect(screen.getByTestId(helper==='stopping'?'group-On hold':'group-Continuing without you').textContent).toContain('Parent');expect(screen.getByRole('button',{name:'Parent'})).toBeTruthy();
+ // A stopping turn still runs (shared working rule, src/working.ts).
+ expect(screen.getByTestId('group-Continuing without you').textContent).toContain('Parent');expect(screen.getByRole('button',{name:'Parent'})).toBeTruthy();
  s.world.threads[0]!.status='idle';s.world.threads[1]!.status='idle';s.rerender();expect(screen.getByRole('button',{name:'Parent'})).toBeTruthy();expect(screen.getByRole('button',{name:/On hold/}).getAttribute('aria-expanded')).toBe('true');expect(s.calls.setResolved).not.toHaveBeenCalled();
 });
 
-it('puts own metadata in the header and helpers in the same step window with right-hand roles',()=>{
+it('puts own steps and helpers into one bar and no metadata or role chips on the row',()=>{
  const s=setup();s.world.threads[0]!.model='Own model';s.plans.parent!.current!.items=Array.from({length:5},(_,i)=>({id:String(i),text:'Plan item '+i,status:'pending',actor:i===3?'builder':undefined,interactionIds:[]}));s.rerender();
- fireEvent.click(screen.getByRole('button',{name:'Toggle steps: Parent'}));
- const row=screen.getByRole('button',{name:'Parent'}).closest('[data-testid=thread-card]')!;
+ const row=parentCard();
  expect(screen.getByRole('button',{name:'Parent'}).title).toBe('Parent');
- expect(row.querySelector('.wp-thread-line .wp-thread-meta')).toBeNull();
- expect(row.querySelector('.wp-thread-expanded .wp-thread-meta')).toBeNull();
- const list=row.querySelector('ol')!;expect(list.children).toHaveLength(4);fireEvent.click(screen.getByRole('button',{name:'+3 more'}));expect(list.children).toHaveLength(7);expect(row.querySelectorAll('ol')).toHaveLength(1);
- const helper=screen.getByRole('button',{name:'Helper'}).closest('li')!;expect(helper.parentElement).toBe(list);
- expect(screen.getByRole('button',{name:'Helper'}).textContent).toBe('Helper');
- expect(screen.getByRole('button',{name:'Helper'}).querySelector('[data-state]')).toBeTruthy();
- const step=screen.getByText('Plan item 3').closest('li')!;expect(step.querySelector('.wp-role-chip')).toBeNull();
- expect(row.querySelector('.wp-progress-count')!.textContent).toBe('0/6');expect(row.querySelectorAll('.wp-progress-segments i')).toHaveLength(6);
+ expect(row.querySelector('.wp-thread-meta')).toBeNull();expect(row.querySelector('.wp-role-chip')).toBeNull();expect(row.querySelector('ol')).toBeNull();
+ expect(bar()).toHaveLength(6);expect(done()).toBe(0);
 });
 it('remembers group disclosures across remount and opens the asking section directly',()=>{
  const s=setup();s.world.threads[0]!.status='active';s.plans.helper!.ownAttention='none';s.rerender();
@@ -148,45 +151,46 @@ it('remembers group disclosures across remount and opens the asking section dire
  fireEvent.click(screen.getByRole('button',{name:/^Your turn/}));expect(screen.getByRole('button',{name:'Parent'})).toBeTruthy();expect(s.calls.open).not.toHaveBeenCalled();
 });
 
-it.each(['pending','stopping'] as const)('shows honest execution for %s threads',status=>{const s=setup();s.plans.helper!.ownAttention='none';s.world.threads[0]!.status=status;s.rerender();const group=status==='pending'?'Continuing without you':'On hold';expect(screen.getByRole('region',{name:group}).textContent).toContain('Parent');});
+it.each(['pending','stopping'] as const)('shows honest execution for %s threads',status=>{const s=setup();s.plans.helper!.ownAttention='none';s.world.threads[0]!.status=status;s.rerender();const group='Continuing without you';expect(screen.getByRole('region',{name:group}).textContent).toContain('Parent');});
 
-it('idle saved active steps have no Working glyph and failed helpers appear in the same total',()=>{
- const s=setup();s.plans.helper!.ownAttention='failed';s.rerender();fireEvent.click(screen.getByRole('button',{name:'Toggle steps: Parent'}));
- const row=screen.getByRole('button',{name:'Parent'}).closest('[data-testid=thread-card]')!;
- expect(row.querySelectorAll('li')).toHaveLength(2);expect(row.querySelector('.wp-progress-count')!.textContent).toBe('0/2');
- expect(row.querySelectorAll('[data-state=working]')).toHaveLength(0);expect(row.querySelector('[data-kind=helper]')!.getAttribute('data-status')).toBe('failed');
+it('idle saved active steps have no Working glyph and failed helpers appear in the same bar',()=>{
+ const s=setup();s.plans.helper!.ownAttention='failed';s.rerender();
+ const row=parentCard();
+ expect(bar()).toHaveLength(2);expect(bar()).toContain('failed');
+ expect(row.querySelectorAll('[data-state=working]')).toHaveLength(0);
 });
-
 it.each(['needs_input','failed'] as const)('agrees across group, glyph and segment for stale root with current %s',attention=>{
  const s=setup();s.plans.helper!.ownAttention='none';const p=s.plans.parent!;p.current!.staleSince=2;p.ownAttention=attention;
  p.current!.items=[{id:'done',text:'Done before',status:'completed',interactionIds:[]},{id:'current',text:'Native attention step',status:attention==='needs_input'?'needs_input':'in_progress',interactionIds:attention==='needs_input'?['native-q']:[]},{id:'future',text:'Other old step',status:'pending',interactionIds:[]}];
- p.attentionInteractionIds=attention==='needs_input'?['native-q']:[];s.world.threads[0]!.status=attention==='failed'?'error':'idle';s.rerender();fireEvent.click(screen.getByRole('button',{name:'Toggle steps: Parent'}));
+ p.attentionInteractionIds=attention==='needs_input'?['native-q']:[];s.world.threads[0]!.status=attention==='failed'?'error':'idle';s.rerender();
  const state=attention==='needs_input'?'needsYou':'failed',row=screen.getByRole('button',{name:'Parent'}).closest('[data-testid=thread-card]')!;
  expect(screen.getByRole('region',{name:'Your turn'}).contains(row)).toBe(true);
- const item=row.querySelector('li[title="Native attention step"]')!;expect(item.getAttribute('data-status')).toBe(attention);expect(item.querySelector('[data-state='+state+']')).toBeTruthy();
- expect(Array.from(row.querySelectorAll('.wp-progress-segments i')).map(el=>el.getAttribute('data-status'))).toEqual(['completed',attention,'pending','pending']);
+ expect(row.querySelector('.wp-tr-glyph [data-state='+state+']')).toBeTruthy();
+ expect(bar(row)).toEqual(['completed',attention,'pending','pending']);
 });
 
 
-it.each(['active','idle'] as const)('keeps root %s with an old failed helper factual with the progress disclosure',status=>{
+it.each(['active','idle'] as const)('keeps root %s with an old failed helper factual in its bar',status=>{
  const s=setup();s.world.threads[0]!.status=status;s.world.threads[1]!.status='error';s.plans.helper!.ownAttention='failed';s.rerender();
  const group=screen.getByTestId('group-'+(status==='active'?'Continuing without you':'Your turn'));
-
- const row=screen.getByRole('button',{name:'Parent'}).closest('[data-testid=thread-card]')!;
+ const row=parentCard();
  expect(group.contains(row)).toBe(true);expect(!!screen.queryByTestId('group-Your turn')).toBe(status==='idle');
  expect(row.querySelector('.wp-thread-reason')).toBeNull();
- expect(row.querySelector('.wp-progress-count')!.textContent).toBe('0/2');expect(row.querySelector('ol')).toBeNull();
- fireEvent.click(screen.getByRole('button',{name:'Toggle steps: Parent'}));
- expect(row.querySelector('[data-kind=helper]')!.getAttribute('data-status')).toBe('failed');
- fireEvent.click(screen.getByRole('button',{name:'Helper'}));expect(s.calls.open).toHaveBeenCalledWith('helper',expect.anything());
+ expect(bar()).toHaveLength(2);expect(bar()).toContain('failed');expect(row.querySelector('ol')).toBeNull();
+ // Your turn lands on the failed helper; a running root opens itself.
+ const target=status==='idle'?'helper':'parent';
+ expect(screen.getByTestId('row').getAttribute('data-thread-id')).toBe(target);
+ fireEvent.click(screen.getByRole('button',{name:'Parent'}));expect(s.calls.open).toHaveBeenCalledWith(target,expect.anything());
 });
 it('a running helper does not erase the failure of a sibling while the root is idle',()=>{
  const s=setup();s.plans.helper!.ownAttention='failed';s.world.threads[1]!.status='error';s.world.threads.push(makeThread({id:'replacement',parentId:'parent',status:'active'}));s.plans.replacement={...s.plans.helper!,threadId:'replacement',ownAttention:'none',current:null};s.rerender();
- expect(screen.getByTestId('group-Your turn').textContent).toContain('Helper failed');expect(screen.getByTestId('group-Your turn').textContent).toContain('Waiting for');expect(screen.getByRole('button',{name:'Toggle steps: Parent'})).toBeTruthy();
+ expect(screen.getByTestId('group-Your turn').textContent).toContain('Helper · Stopped with an error');expect(bar()).toContain('failed');
 });
 it('root error retains priority over running helper and native helper input retains priority over root error',()=>{
  const s=setup();s.world.threads[0]!.status='error';s.world.threads[1]!.status='active';s.plans.helper!.ownAttention='none';s.rerender();expect(screen.getByTestId('group-Your turn').textContent).toContain('Parent');
- s.plans.helper!.ownAttention='needs_input';s.rerender();expect(screen.getByTestId('group-Your turn').textContent).toContain('Parent');fireEvent.click(screen.getByRole('button',{name:'Parent'}));expect(s.calls.open).toHaveBeenCalledWith('parent',expect.objectContaining({target:'auto'}));
+ s.plans.helper!.ownAttention='needs_input';s.rerender();expect(screen.getByTestId('group-Your turn').textContent).toContain('Parent');
+ // Native helper input leads: the row lands on the helper's question.
+ fireEvent.click(screen.getByRole('button',{name:'Parent'}));expect(s.calls.open).toHaveBeenCalledWith('helper',expect.objectContaining({target:'auto'}));
 });
 it.each(['loading','ready'] as const)('keeps known native input and progress with incomplete %s plan coverage',status=>{
  const s=setup();s.world.threads.push(makeThread({id:'new',parentId:'parent'}));
@@ -195,25 +199,25 @@ it.each(['loading','ready'] as const)('keeps known native input and progress wit
 });
 it('closed failed helpers remain truthful after explicit resolution and retain their failure segment',()=>{
  const s=setup();s.plans.parent!.current!.items[0]!.status='completed';s.plans.helper!.ownAttention='failed';s.world.threads[1]!.status='error';s.world.marks={helper:true};s.rerender();
- expect(screen.getByTestId('group-On hold')).toBeTruthy();expect(screen.getByText('1/2')).toBeTruthy();fireEvent.click(screen.getByRole('button',{name:'Toggle steps: Parent'}));expect(screen.getByRole('button',{name:'Helper'}).closest('li')!.getAttribute('data-status')).toBe('failed');
+ expect(screen.getByTestId('group-On hold')).toBeTruthy();expect(bar()).toHaveLength(2);expect(bar()).toContain('failed');expect(done()).toBe(1);
 });
 
 it('a successful replacement does not erase the failed attempt or complete an idle root',()=>{
  const s=setup();s.plans.helper!.ownAttention='failed';s.world.threads[1]!.status='error';s.plans.parent!.current!.items[0]!.status='completed';
  s.world.threads.push(makeThread({id:'replacement',title:'Fresh review',parentId:'parent'}));s.plans.replacement={...s.plans.parent!,threadId:'replacement'};s.rerender();
- expect(screen.getByText('2/3')).toBeTruthy();expect(screen.getByRole('button',{name:'Toggle steps: Parent'})).toBeTruthy();expect(screen.getByTestId('group-Your turn').textContent).toContain('Helper failed');
+ expect(bar()).toHaveLength(3);expect(done()).toBe(2);expect(bar()).toContain('failed');expect(screen.getByTestId('group-Your turn').textContent).toContain('Helper · Stopped with an error');
 });
 it.each(['loading','ready'] as const)('retains known root and helper failure while other plans are missing during %s',status=>{
  const s=setup();s.world.threads[0]!.status='error';s.world.threads[1]!.status='error';s.plans.helper!.ownAttention='failed';delete s.plans.archived;
  s.adapter.useThreadPlans=ids=>({status,plans:s.plans,requestedThreadIds:ids,loadedThreadIds:Object.keys(s.plans),errors:{},refresh:async()=>{}});s.rerender();
- expect(screen.getByTestId('group-Your turn').textContent).toContain('Parent');expect(screen.getByRole('button',{name:'Toggle steps: Parent'})).toBeTruthy();expect(screen.getByText('0/2')).toBeTruthy();
+ expect(screen.getByTestId('group-Your turn').textContent).toContain('Parent');expect(bar()).toHaveLength(2);expect(done()).toBe(0);
 });
 
 it('keeps a partly completed unresolved plan visible in expanded Stopped early until explicit resolution',()=>{
  const s=setup();s.plans.helper!.ownAttention='none';s.plans.parent!.current!.items[0]!.status='completed';s.rerender();
  expect(screen.getByTestId('group-On hold').textContent).toContain('Parent');
  expect(screen.getByRole('button',{name:/^On hold/}).getAttribute('aria-expanded')).toBe('true');
- expect(screen.getByRole('button',{name:'Parent'})).toBeTruthy();expect(screen.getByText('1/2')).toBeTruthy();
+ expect(screen.getByRole('button',{name:'Parent'})).toBeTruthy();expect(bar()).toHaveLength(2);expect(done()).toBe(1);
  expect(screen.getByTestId('group-resolved').textContent).not.toContain('Parent');
  expect(s.calls.setResolved).not.toHaveBeenCalled();
  s.world.marks={parent:true};s.rerender();expect(screen.queryByTestId('group-On hold')).toBeNull();
@@ -224,81 +228,71 @@ it('keeps a partly completed unresolved plan visible in expanded Stopped early u
 it.each(['loading','ready'] as const)('withholds exact totals for an unknown root during %s and restores them when loaded',status=>{
  const s=setup();s.world.threads[0]!.status='active';s.plans.helper!.ownAttention='none';s.plans.helper!.current!.items[0]!.status='completed';const root=s.plans.parent!;delete s.plans.parent;
  s.adapter.useThreadPlans=ids=>({status,plans:s.plans,requestedThreadIds:ids,loadedThreadIds:Object.keys(s.plans),errors:{},refresh:async()=>{}});s.rerender();
- const row=screen.getByRole('button',{name:'Parent'}).closest('[data-testid=thread-card]')!;
- expect(row.querySelector('.wp-progress-count')).toBeNull();expect(row.querySelector('.wp-row-progress')!.getAttribute('aria-label')).toBe('Loading plans...');
- s.plans.parent=root;s.rerender();expect(row.querySelector('.wp-progress-count')!.textContent).toBe('1/2');expect(row.querySelector('.wp-row-progress')!.getAttribute('aria-label')).toBe('1 of 2 items completed');
+ // The bar carries no count text, so no exact total can show while the root plan is unknown.
+ const row=parentCard();expect(row.textContent).not.toMatch(/\d+\/\d+/);
+ s.plans.parent=root;s.rerender();expect(bar(row)).toHaveLength(2);expect(done(row)).toBe(1);expect(row.textContent).not.toMatch(/\d+\/\d+/);
 });
 it.each(['loading','ready'] as const)('retains known native input and runtime with a missing root during %s',status=>{
  const s=setup();delete s.plans.parent;s.world.threads[0]!.status='active';
  s.adapter.useThreadPlans=ids=>({status,plans:s.plans,requestedThreadIds:ids,loadedThreadIds:Object.keys(s.plans),errors:{},refresh:async()=>{}});s.rerender();
  expect(screen.getByTestId('group-Your turn').textContent).toContain('Parent');expect(screen.queryByText(/of \d+ steps completed/)).toBeNull();expect(document.querySelector('.wp-progress-count')).toBeNull();
- fireEvent.click(screen.getByRole('button',{name:'Parent'}));expect(s.calls.open).toHaveBeenCalledWith('parent',expect.objectContaining({target:'auto'}));
+ // The helper's native input leads, so the row lands on the helper.
+ fireEvent.click(screen.getByRole('button',{name:'Parent'}));expect(s.calls.open).toHaveBeenCalledWith('helper',expect.objectContaining({target:'auto'}));
  s.plans.helper!.ownAttention='none';s.rerender();expect(screen.getByTestId('group-Continuing without you').textContent).toContain('Parent');
  s.world.threads[0]!.status='error';s.rerender();expect(screen.getByTestId('group-Your turn').textContent).toContain('Parent');
 });
 it.each(['loading','ready'] as const)('does not fabricate a closed helper completion or exact totals with missing helper plan during %s',status=>{
  const s=setup();s.world.threads[0]!.status='active';delete s.plans.helper;s.world.marks={helper:true};
- s.adapter.useThreadPlans=ids=>({status,plans:s.plans,requestedThreadIds:ids,loadedThreadIds:Object.keys(s.plans),errors:{},refresh:async()=>{}});s.rerender();fireEvent.click(screen.getByRole('button',{name:'Toggle steps: Parent'}));
- const row=screen.getByRole('button',{name:'Parent'}).closest('[data-testid=thread-card]')!;
- expect(row.querySelector('.wp-progress-count')).toBeNull();expect(row.querySelector('.wp-row-progress')!.getAttribute('aria-label')).toBe('Loading plans...');// Closed without a readable plan: skipped history in the fold, neither completed nor open (native-helper-row-closure).
- expect(row.querySelector('[data-kind=helper][data-status=completed]')).toBeNull();expect(row.querySelector('[data-kind=helper][data-status=pending]')).toBeNull();
- fireEvent.click(row.querySelector('.wp-step-fold button')!);expect(row.querySelector('[data-kind=helper]')!.getAttribute('data-status')).toBe('skipped');
- s.plans.helper={...s.plans.parent!,threadId:'helper',ownAttention:'failed'};s.rerender();expect(row.querySelector('.wp-progress-count')!.textContent).toBe('0/2');expect(row.querySelector('[data-kind=helper]')!.getAttribute('data-status')).toBe('failed');
+ s.adapter.useThreadPlans=ids=>({status,plans:s.plans,requestedThreadIds:ids,loadedThreadIds:Object.keys(s.plans),errors:{},refresh:async()=>{}});s.rerender();
+ const row=parentCard();
+ // Closed without a readable plan: neither completed nor open (native-helper-row-closure); skipped segments are omitted.
+ expect(row.textContent).not.toMatch(/\d+\/\d+/);expect(bar(row)).not.toContain('completed');expect(bar(row)).toHaveLength(1);
+ s.plans.helper={...s.plans.parent!,threadId:'helper',ownAttention:'failed'};s.rerender();expect(bar(row)).toHaveLength(2);expect(bar(row)).toContain('failed');
 });
-it('bounds twenty failed helpers to one disclosure and one shared scrollable list with guarded chat access',()=>{
+it('bounds twenty failed helpers to one ten-segment bar with guarded chat access from the row',()=>{
  const s=setup();s.plans.helper!.ownAttention='failed';s.world.threads[1]!.status='error';
  for(let i=0;i<19;i++){const id='failed'+i;s.world.threads.push(makeThread({id,title:'Failed '+i,parentId:'parent',status:'error'}));s.plans[id]={...s.plans.helper!,threadId:id};}
- s.rerender();const row=screen.getByRole('button',{name:'Parent'}).closest('[data-testid=thread-card]')!;
+ s.rerender();const row=parentCard();
  expect(row.querySelectorAll('.wp-helper-failures')).toHaveLength(0);expect(row.querySelectorAll('.wp-flat-steps')).toHaveLength(0);
- const summary=screen.getByRole('button',{name:'Toggle steps: Parent'});expect(summary.getAttribute('aria-expanded')).toBe('false');expect(row.querySelectorAll('.wp-progress-segments i')).toHaveLength(10);expect(screen.getByText('0/21')).toBeTruthy();
- fireEvent.click(summary);expect(summary.getAttribute('aria-expanded')).toBe('true');expect(row.querySelectorAll('.wp-flat-steps')).toHaveLength(1);expect(row.querySelectorAll('.wp-helper-failures')).toHaveLength(0);expect(row.querySelectorAll('[data-kind=helper][data-status=failed]')).toHaveLength(20);
- fireEvent.click(screen.getByRole('button',{name:'Failed 18'}));expect(s.calls.open).toHaveBeenCalledWith('failed18',expect.objectContaining({target:'auto'}));
- s.world.openOutcome={opened:false,reason:'unavailable'} as never;fireEvent.click(screen.getByRole('button',{name:'Failed 0'}));expect(screen.getByRole('alert')).toBeTruthy();
+ expect(bar()).toHaveLength(10);expect(screen.queryByText('0/21')).toBeNull();expect(screen.queryByRole('button',{name:'Failed 18'})).toBeNull();
+ const target=screen.getByTestId('row').getAttribute('data-thread-id')!;
+ fireEvent.click(screen.getByRole('button',{name:'Parent'}));expect(s.calls.open).toHaveBeenCalledWith(target,expect.objectContaining({target:'auto'}));
+ s.world.openOutcome={opened:false,reason:'unavailable'} as never;fireEvent.click(screen.getByRole('button',{name:'Parent'}));expect(screen.getByRole('alert')).toBeTruthy();
 });
-
-it('shows only the native open task, including helper selection, and keeps no Answer button',()=>{
+it('shows only the native open task and keeps no Answer button',()=>{
  const s=setup();let id:string|null='helper';s.adapter.useCurrentThreadId=()=>id;s.rerender();
- fireEvent.click(screen.getByRole('button',{name:'Toggle steps: Parent'}));
- expect(screen.getByRole('button',{name:'Helper'}).getAttribute('aria-current')).toBe('location');
  expect(screen.getByRole('button',{name:'Parent'}).hasAttribute('aria-current')).toBe(false);
  expect(screen.getByTestId('thread-card').hasAttribute('data-open')).toBe(false);
  expect(screen.queryByRole('button',{name:'Answer'})).toBeNull();
- id='archived';s.rerender();expect(screen.getByRole('button',{name:'Helper'}).hasAttribute('aria-current')).toBe(false);
+ id='parent';s.rerender();expect(screen.getByRole('button',{name:'Parent'}).getAttribute('aria-current')).toBe('location');
+ id='archived';s.rerender();expect(screen.getByRole('button',{name:'Parent'}).hasAttribute('aria-current')).toBe(false);
  fireEvent.click(screen.getByRole('button',{name:/Resolved/}));expect(screen.getByRole('button',{name:'Archived'}).getAttribute('aria-current')).toBe('location');
 });
-
-it('B2 omits role chips and keeps helper access through its status glyph',()=>{
+it('B2 omits role chips and reaches the asking helper through the row',()=>{
  const s=setup();s.world.state=makeState({outcomes:{parent:{since:1,role:'builder'},helper:{since:1,role:'reviewer'}}});s.rerender();
  expect(document.querySelector('.wp-role-chip')).toBeNull();
- fireEvent.click(screen.getByRole('button',{name:'Toggle steps: Parent'}));
- const helper=screen.getByRole('button',{name:'Helper'});fireEvent.click(helper.querySelector('[data-state]')!);
+ fireEvent.click(screen.getByRole('button',{name:'Parent'}));
  expect(s.calls.open).toHaveBeenCalledWith('helper',expect.objectContaining({target:'auto'}));
- expect(helper.querySelector('button')).toBeNull();expect(screen.queryByRole('button',{name:'Answer'})).toBeNull();
+ expect(screen.queryByRole('button',{name:'Answer'})).toBeNull();
 });
-it('opens from the primary row and keeps progress as a separate action',()=>{
+it('opens from the primary row; progress is not a control',()=>{
  const s=setup();const row=screen.getByRole('button',{name:'Parent'});
  expect(row.querySelector('.wp-thread-reason')).toBeNull();
  fireEvent.click(row);fireEvent.keyDown(row,{key:'Enter'});
  expect(s.calls.open).toHaveBeenCalledTimes(2);
- const progress=screen.getByRole('button',{name:'Toggle steps: Parent'});expect(row.contains(progress)).toBe(false);
- fireEvent.click(progress);expect(s.calls.open).toHaveBeenCalledTimes(2);expect(progress.getAttribute('aria-expanded')).toBe('true');
+ expect(screen.queryByRole('button',{name:'Toggle steps: Parent'})).toBeNull();expect(screen.queryByTestId('row-fold')).toBeNull();
+ expect(parentCard().querySelector('.wp-tr-bar')!.getAttribute('aria-hidden')).toBe('true');
  expect(screen.queryByRole('button',{name:'Answer'})).toBeNull();
 });
-
 it('closes the delivered reviewer reference in the 2/5 native plan case, while keeping open root steps',()=>{
  const s=setup();s.plans.helper!.ownAttention='none';s.plans.helper!.current=null;
  s.plans.parent!.current!.items=['completed','completed','in_progress','pending','pending'].map((status,i)=>({id:'s'+i,text:'Step '+i,status:status as 'completed'|'in_progress'|'pending',interactionIds:[]}));
  s.world.state={...s.world.state,helperProgress:{helper:'result'}} as typeof s.world.state;s.rerender();
- const row=screen.getByRole('button',{name:'Parent'}).closest('[data-testid=thread-card]')!;
- expect(row.querySelector('.wp-progress-count')!.textContent).toBe('3/6');
- fireEvent.click(screen.getByRole('button',{name:'Toggle steps: Parent'}));
- expect(row.querySelectorAll('li[data-status=pending]')).toHaveLength(2);
- fireEvent.click(screen.getByRole('button',{name:'3 done'}));fireEvent.click(screen.getByRole('button',{name:'+1 more'}));
- expect(row.querySelector('[data-kind=helper]')!.getAttribute('data-status')).toBe('completed');
- expect(row.querySelectorAll('li[data-status=pending]')).toHaveLength(3);
- expect(screen.getByRole('button',{name:'Helper'})).toBeTruthy();
+ // 3/6: the delivered reviewer counts as done; an idle root's in-progress step is not drawn as working.
+ expect(bar()).toEqual(['completed','completed','completed','pending','pending','pending']);
  s.world.threads.find(t=>t.id==='helper')!.queuedWork='waiting';s.rerender();
- expect(screen.getByRole('button',{name:'Parent'}).closest('article')!.querySelector('.wp-progress-count')!.textContent).toBe('2/6');
+ // 2/6: queued work reopens the reviewer.
+ expect(bar()).toEqual(['completed','completed','pending','pending','pending','pending']);
 });
 it('strikes resolved pending leftovers as skipped without converting them to completed steps',()=>{
  const s=setup();s.plans.helper!.ownAttention='none';s.plans.helper!.current!.items[0]!.status='pending';
@@ -352,9 +346,12 @@ it('keeps disclosure and history without a bar or 0/0 when every item is skipped
  expect(screen.getByRole('button',{name:'Helper'})).toBeTruthy();
 });
 
-it('keeps headings label-only without a canonical snapshot, whatever the loaded rows',()=>{
- const s=setup();s.adapter.useProjectThreads=()=>({status:'ready',activeComplete:false,threads:s.world.threads,archive:{status:'loading',deferred:true,retry:async()=>{}}});s.rerender();
- expect(screen.getByRole('button',{name:/Your turn/}).textContent).toBe('Your turn');
+it('keeps the last complete heading count through an incomplete refresh',()=>{
+ const s=setup();
+ const complete=screen.getByRole('button',{name:/Your turn/}).textContent;
+ s.adapter.useProjectThreads=()=>({status:'ready',activeComplete:false,threads:s.world.threads,archive:{status:'loading',deferred:true,retry:async()=>{}}});s.rerender();
+ // Owner rule 2026-12-05: an incomplete refresh keeps the last complete count instead of dropping it (no shift).
+ expect(screen.getByRole('button',{name:/Your turn/}).textContent).toBe(complete);
 });
 
 it('renders the real-shaped attention task 5/9 as one monotonic bar',async()=>{
@@ -369,12 +366,8 @@ it('renders the real-shaped attention task 5/9 as one monotonic bar',async()=>{
  s.rerender();
  const row=screen.getByRole('button',{name:s.world.threads[0]!.title}).closest('[data-testid=thread-card]')!;
  if(process.env.WP_MONOTONIC_EVIDENCE){const {writeFileSync}=await import('node:fs');writeFileSync(process.env.WP_MONOTONIC_EVIDENCE,document.body.innerHTML);}
- expect(row.querySelector('.wp-progress-count')!.textContent).toBe('5/9');
- expect(Array.from(row.querySelectorAll('.wp-progress-segments i')).map(el=>el.getAttribute('data-status'))).toEqual(['completed','completed','completed','completed','completed','in_progress','in_progress','pending','pending']);
- fireEvent.click(screen.getByRole('button',{name:/Toggle steps:/}));
- const listed=()=>Array.from(row.querySelectorAll('.wp-flat-steps li[data-status]')).map(el=>el.getAttribute('data-status'));
- expect(listed()).toEqual(['in_progress','in_progress','pending','pending']);
- fireEvent.click(screen.getByRole('button',{name:'5 done'}));expect(listed()).toEqual(['completed','completed','completed','completed','completed','in_progress','in_progress','pending','pending']);
+ expect(bar(row)).toEqual(['completed','completed','completed','completed','completed','in_progress','in_progress','pending','pending']);
+ expect(row.querySelector('.wp-flat-steps')).toBeNull();
 });
 it('keeps the focused native action on its turn row through pinning and unpinning',()=>{
  const s=setup();s.adapter.ThreadRowMenu=({name,children})=><>{children}<button className="wp-row-actions" aria-label={`Actions for ${name}`}>...</button></>;
@@ -395,9 +388,9 @@ it.each(['loading','error'] as const)('does not reuse retained helper completion
  const s=setup();s.plans.helper!.ownAttention='none';s.plans.helper!.current=null;
  s.plans.parent!.current!.items=[{id:'s',text:'Open work',status:'pending',interactionIds:[]}];
  s.world.state=makeState({helperProgress:{helper:'result'}});s.rerender();
- const row=screen.getByRole('button',{name:'Parent'}).closest('[data-testid=thread-card]')!;
- expect(row.querySelector('.wp-progress-count')!.textContent).toBe('1/2');
- s.world.stateStatus=status;s.rerender();expect(row.querySelector('.wp-progress-count')!.textContent).toBe('0/2');
+ const row=parentCard();
+ expect(bar(row)).toHaveLength(2);expect(done(row)).toBe(1);
+ s.world.stateStatus=status;s.rerender();expect(bar(row)).toHaveLength(2);expect(done(row)).toBe(0);
 });
 
 it('renders the refresh notice with a working retry for a held judgment',()=>{
@@ -405,7 +398,7 @@ it('renders the refresh notice with a working retry for a held judgment',()=>{
   const refresh=vi.fn(async()=>{});
   s.adapter.useJudgedEndings=()=>({status:'error',data:{},refresh});
   s.rerender();
-  expect(screen.getByText("Couldn't refresh threads")).toBeTruthy();
+  expect(screen.getByText("Couldn’t refresh. Showing the last known state.")).toBeTruthy();
   fireEvent.click(screen.getByRole('button',{name:'Try again'}));
   expect(refresh).toHaveBeenCalledOnce();
 });

@@ -95,3 +95,8 @@ only `effective` and `importPreview` in mirror mode (plus `importConfirm` when t
 cutover it also reads `catalog`, drops the banner and edits through `edit`: card actions by scope and source, the card
 and pack editors, templates on an empty catalog, promote with its diff, and Release authority (screens.md § Editor).
 Provider messages are cut to 200 characters and any path in them is shortened.
+
+Styling follows the design system (`plugins/design/DESIGN.md`): `ui/models-page.css` reads sizes, radii, type
+and state fills from `var(--ds-*, <fallback>)`, with each token's desktop value as the fallback (public installs
+sparse-check out this folder only, so the installed design plugin supplies the live value); colours are bb's
+theme variables, and the one breakpoint is the touch-phone query.

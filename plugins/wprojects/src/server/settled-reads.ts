@@ -21,7 +21,15 @@ import { AsyncLocalStorage } from 'node:async_hooks';
  *
  * Writers this process cannot see (bb-core's rollback restore, test harnesses) are bounded two ways: a build inside
  * `refresh` reads everything from the host and keeps the result, and every entry expires after `ttlMs`.
+ *
+ * Helper marks: the helper progress (`result`, `failure` or none) of an archived helper, kept under its row fingerprint,
+ * so event-tick builds and the agents' board tool stop re-deriving ~1300 archived helpers from synchronous KV on every
+ * read (daily, 2026-12-05: 5-18 s per read). A mark is dropped by any host event for its thread and by any KV write or
+ * delete whose key names the thread (outcome records, pointers, receipts, reminders and the observed journal all do); a
+ * read that overlaps either is not kept. Like every kept entry, a mark is not served inside `refresh` (which re-derives
+ * and keeps it) and expires after `ttlMs`.
  */
+export type HelperMark = 'result' | 'failure';
 /** Per-thread facts a display build keeps for archived threads. */
 export const SETTLED_FACTS = ['plan', 'row', 'options'] as const;
 export type SettledFact = typeof SETTLED_FACTS[number];
@@ -43,6 +51,11 @@ export class SettledReads {
   private memberIds = 0;
   private readonly memberReads = new Set<MembershipRead>();
   private readonly displays = new AsyncLocalStorage<{ open: boolean }>();
+  private readonly helperMarks = new Map<string, { at: number; fingerprint: string; value: HelperMark | null }>();
+  private readonly helperReading = new Map<string, number>();
+  private readonly helperEpochs = new Map<string, number>();
+  private helperSeq = 0;
+  private helperFloor = 0;
   private epochSeq = 0;
   private epochFloor = 0;
   private readonly inScope = new AsyncLocalStorage<true>();
@@ -113,6 +126,38 @@ export class SettledReads {
     if (this.facts.size >= this.limit) this.facts.clear();
     this.facts.set(factKey(kind, id), { at: this.now(), fingerprint, value: structuredClone(value) });
   }
+  /** The kept helper mark of an archived thread for this row fingerprint (`null`: kept as none), or undefined. */
+  keptHelperMark(id: string, fingerprint: string): { value: HelperMark | null } | undefined {
+    const kept = this.helperMarks.get(id);
+    return kept?.fingerprint === fingerprint && this.usable(kept.at) ? { value: kept.value } : undefined;
+  }
+  /** The kept mark, or `read`'s, kept unless the thread was touched meanwhile. `read` returns undefined for unknown facts,
+   * which are never kept. */
+  async helperMark(id: string, fingerprint: string, read: () => Promise<HelperMark | null | undefined>): Promise<HelperMark | null | undefined> {
+    const kept = this.keptHelperMark(id, fingerprint);
+    if (kept) return kept.value;
+    this.helperReading.set(id, (this.helperReading.get(id) ?? 0) + 1);
+    const epoch = this.helperEpoch(id);
+    try {
+      const value = await read();
+      if (value !== undefined && this.helperEpoch(id) === epoch) {
+        if (this.helperMarks.size >= this.limit) this.helperMarks.clear();
+        this.helperMarks.set(id, { at: this.now(), fingerprint, value });
+      }
+      return value;
+    } finally {
+      const n = (this.helperReading.get(id) ?? 1) - 1;
+      if (n > 0) this.helperReading.set(id, n); else this.helperReading.delete(id);
+    }
+  }
+  private helperEpoch(id: string): number { return this.helperEpochs.get(id) ?? this.helperFloor; }
+  /** Drops the thread's mark and spoils its reads in flight. */
+  private helperTouched(id: string): void {
+    this.helperMarks.delete(id);
+    if (!this.helperReading.has(id)) return;
+    if (this.helperEpochs.size >= this.limit) { this.helperEpochs.clear(); this.helperFloor = ++this.helperSeq; }
+    this.helperEpochs.set(id, ++this.helperSeq);
+  }
   /** The project's archived and live thread ids as the last display build saw them; undefined when none is usable. */
   membership(projectId: string): { archived: ReadonlySet<string>; live: ReadonlySet<string> } | undefined {
     const kept = this.members.get(projectId);
@@ -151,6 +196,7 @@ export class SettledReads {
    * archived before that build lists live threads. */
   threadChanged(id: string, projectId?: string): void {
     for (const kind of SETTLED_FACTS) this.facts.delete(factKey(kind, id));
+    this.helperTouched(id);
     const kept = projectId === undefined ? undefined : this.members.get(projectId);
     if (kept && !kept.archived.has(id) && !kept.live.has(id)) {
       // The shared bound holds here too: other projects go first; a project that alone outgrows it is dropped.
@@ -164,9 +210,9 @@ export class SettledReads {
     this.epochs.set(id, ++this.epochSeq);
   }
   /** A deleted thread: forget it. Raising the floor keeps every read that is in flight from being kept. */
-  threadGone(id: string): void { for (const kind of SETTLED_FACTS) this.facts.delete(factKey(kind, id)); this.epochs.delete(id); this.epochFloor = ++this.epochSeq; }
+  threadGone(id: string): void { for (const kind of SETTLED_FACTS) this.facts.delete(factKey(kind, id)); this.helperTouched(id); this.epochs.delete(id); this.epochFloor = ++this.epochSeq; }
 
-  clear(): void { this.values.clear(); this.lists.clear(); this.facts.clear(); this.members.clear(); this.memberIds = 0; this.forgetEpochs(); }
+  clear(): void { this.values.clear(); this.lists.clear(); this.facts.clear(); this.members.clear(); this.memberIds = 0; this.forgetEpochs(); this.helperMarks.clear(); this.helperFloor = ++this.helperSeq; }
 
   /** Evicts the oldest memberships until `size` more ids fit; false when they cannot fit at all. */
   private makeRoom(size: number): boolean {
@@ -202,6 +248,11 @@ export class SettledReads {
   }
 
   private drop(key: string): void {
+    // Outcome keys name their thread as a `/`- or `:`-separated, URI-encoded segment.
+    if (this.helperMarks.size || this.helperReading.size) for (const part of key.split(/[/:]/)) {
+      let id = part; try { id = decodeURIComponent(part); } catch { /* Not encoded. */ }
+      if (this.helperMarks.has(id) || this.helperReading.has(id)) this.helperTouched(id);
+    }
     this.values.delete(key);
     for (const prefix of this.lists.keys()) if (key.startsWith(prefix)) this.lists.delete(prefix);
     for (const token of this.reading) if (token.match(key)) token.dirty = true;

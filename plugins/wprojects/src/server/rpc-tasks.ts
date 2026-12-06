@@ -7,10 +7,15 @@ import type { RpcHandlers, ServerCtx } from "./server-context";
 import { agentActivityReader, verifyResolutionProject, threadExecutionDetails, readBoardArchive, stateWire } from "../bb-adapter-server";
 import { TOOL_NAMES, type KnownSections, type ProjectState, type ProjectStateAnswer } from "../types";
 import { stateAnswer } from "./state-versions";
+import { keptAge } from "./kept-state";
+import { readBatches } from "./read-batches";
 import { displayObservedEnding } from "./attention/display";
 import { listRecords } from "./attention/store";
 import type { DisplayObservation } from "./attention/host";
 import { readNativePlans } from "./native-plan-read";
+
+/** judgedEndings observes this many threads at once (README § Kept display state). */
+const JUDGED_CONCURRENCY = 8;
 
 type TaskKeys = "judgedEndings" | "boardArchive" | "threadPlans" | "agentActivity" | "createDirection" | "reportAt" | "threadDetails" | "chatMarks" | "taskGates" | "taskGate" |
   "setResolved" | "acceptResult" | "returnResult" | "coordinatorIdentity" | "childAccess" | "cardTarget" | "state" | "projectState" | "setPaused" | "restart";
@@ -18,7 +23,11 @@ type TaskKeys = "judgedEndings" | "boardArchive" | "threadPlans" | "agentActivit
 export function taskRpc({ bb, adapter, runtime, brain, protocol, state, projectState, context, attentionHost }: ServerCtx): Pick<RpcHandlers, TaskKeys> {
   const readActivity = agentActivityReader(bb);
   function answered<S extends ProjectState | null>(rpc: 'state' | 'projectState', built: S, known: KnownSections | undefined) {
-    const { answer, kind, bytes, ms } = stateAnswer(built, known, stateWire);
+    const { answer: whole, kind, bytes, ms } = stateAnswer(built, known, stateWire);
+    // A kept build's deadline counts down from when it settled (README § Kept display state). A copy: an unversioned
+    // answer is the kept build itself.
+    const age = built ? keptAge(built) : 0;
+    const answer = age && whole && 'nextChangeInMs' in whole && typeof whole.nextChangeInMs === 'number' ? { ...whole, nextChangeInMs: Math.max(1, whole.nextChangeInMs - age) } : whole;
     // Content-free: kind, UTF-8 JSON bytes of the answer and version time.
     if (built?.enabled) try { adapter.deliveryLog?.('wprojects-state-answer ' + JSON.stringify({ projectId: built.projectId, rpc, kind, bytes, versionMs: Math.round(ms * 10) / 10 })); } catch { /* Diagnostics cannot change the answer. */ }
     return answer as S extends null ? ProjectStateAnswer | null : ProjectStateAnswer;
@@ -29,8 +38,11 @@ export function taskRpc({ bb, adapter, runtime, brain, protocol, state, projectS
       const unavailable = new Set<string>();
       if (!attentionHost) return {facts, unavailable: threadIds};
       const observations = new Map<string,Extract<DisplayObservation,{status:'ready'}>>();
-      for (const id of new Set(threadIds)) {
-        const observation = await attentionHost.observeDisplay(id);
+      // Threads are independent: observe them eight at a time, then judge in request order.
+      const ids = [...new Set(threadIds)];
+      const observed = await readBatches(ids, id => attentionHost.observeDisplay(id), JUDGED_CONCURRENCY);
+      for (const [index, id] of ids.entries()) {
+        const observation = observed[index]!;
         if (observation.status === 'unavailable') { unavailable.add(id); continue; }
         if (observation.status === 'excluded') continue;
         const expected = expectedClocks?.[id];
@@ -141,8 +153,9 @@ export function taskRpc({ bb, adapter, runtime, brain, protocol, state, projectS
     },
     cardTarget: ({ threadId, targetId }) => cardTarget(adapter, threadId, targetId),
     // Both state reads answer per caller from the shared build: full without `known`, else delta or unchanged (README § Versioned state).
-    state: async ({ threadId, fresh, caller, recovery, known }) => answered('state', await state(threadId, fresh === false ? 'display' : 'explicit', caller ?? (fresh === false ? 'poll' : 'explicit'),recovery), known),
-    projectState: async ({ projectId, fresh, caller, recovery, known }) => answered('projectState', await projectState(projectId, fresh === false ? 'display' : 'explicit', caller ?? (fresh === false ? 'poll' : 'explicit'),recovery), known),
+    // An unlabeled caller (another plugin, an older client) reads fresh; the app labels every read (README § Kept display state).
+    state: async ({ threadId, fresh, caller, recovery, known }) => answered('state', await state(threadId, fresh === false ? 'display' : 'explicit', caller ?? (fresh === false ? 'poll' : 'other'),recovery), known),
+    projectState: async ({ projectId, fresh, caller, recovery, known }) => answered('projectState', await projectState(projectId, fresh === false ? 'display' : 'explicit', caller ?? (fresh === false ? 'poll' : 'other'),recovery), known),
     async setPaused({ threadId, paused }) {
       const result = await protocol.invoke(paused ? TOOL_NAMES.pause : TOOL_NAMES.resume, {}, await context(threadId));
       if (!result.ok) throw new Error(result.message);

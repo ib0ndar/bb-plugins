@@ -7,7 +7,8 @@ import {ResolvedPages} from './resolved-pages';
 import {Overview} from './Overview';
 import {makeAdapter,makeState,makeThread,makeWorld,withAdapter} from './test-utils';
 vi.mock('./navigation-guard',()=>({useGuardedNavigation:()=>({route:vi.fn()})}));
-afterEach(cleanup);
+import {uiStore} from './store';
+afterEach(()=>{cleanup();uiStore.reset();});
 it('renders five resolved rows and requests plans only for displayed rows; next click appends five',()=>{
  const rows=Array.from({length:12},(_,i)=>makeThread({id:`closed-${i}`,title:`Closed ${i}`,archivedAt:100-i,updatedAt:100-i,parentId:'coord'}));
  const {adapter}=makeAdapter(makeWorld({threads:rows}));
@@ -44,7 +45,7 @@ it('keeps archive error recovery in the reserved read-notice slot',()=>{
  const {adapter}=makeAdapter(makeWorld());const reload=vi.fn();
  adapter.useBoardArchive=()=>({rows:[],more:true,busy:false,error:true,morePage:vi.fn(),reload});
  render(withAdapter(adapter,<Overview coordinatorId="coord"/>));
- const notice=screen.getByText('Could not load resolved tasks.');expect(notice.closest('.wp-task-load-notice')).toBeTruthy();
+ const notice=screen.getByText('Could not load resolved tasks.');expect(notice.closest('.wp-task-panel>.wp-task-load-notice')).toBeTruthy();
  expect(screen.queryByTestId('overview-empty')).toBeNull();
  fireEvent.click(screen.getByRole('button',{name:'Retry'}));expect(reload).toHaveBeenCalledOnce();
 });
@@ -108,5 +109,38 @@ it.each([
  }
  expect(exhaustedRead).toBe(true);expect(pager.get().more).toBe(false);expect(pager.get().rows).toHaveLength(35);
  expect(screen.queryByText('Load 5 more')).toBeNull();expect(screen.queryByText('Total unknown')).toBeNull();
+ // The heading counts its own live row once rows and marks are known; archive paging never adds to it.
+ // No group shows a count, open or collapsed (owner, 2026-12-06).
  expect(pinned()).toBe('Continuing without you');
+ fireEvent.click(screen.getByRole('button',{name:/^Continuing without you/}));
+ expect(pinned()).toBe('Continuing without you');
+});
+
+// Owner rule (2026-12-05): no status text row in the panel; refreshes keep the last rows in place.
+it('keeps panel rows and their position across fresh, updating and failed refreshes',()=>{
+ const rows=[makeThread({id:'a',title:'Alpha',parentId:'coord'}),makeThread({id:'b',title:'Beta',parentId:'coord'})];
+ const {adapter}=makeAdapter(makeWorld({threads:rows}));
+ let member:{status:'ready'|'error';updating?:boolean}={status:'ready'};
+ adapter.useBoardMembers=()=>({threads:rows,...member,refresh:vi.fn()});
+ const view=render(withAdapter(adapter,<Overview coordinatorId="coord"/>));
+ // Idle children sit in On hold, which starts collapsed.
+ fireEvent.click(screen.getByRole('button',{name:/^On hold/}));
+ const layout=()=>{
+  const scroller=view.container.querySelector('.wp-task-scroll')!;
+  const all=Array.from(scroller.querySelectorAll('*'));
+  const cards=screen.getAllByTestId('thread-card');
+  return {ids:cards.map(card=>card.dataset.threadId),before:all.indexOf(cards[0]!),notice:!!scroller.querySelector('.wp-task-load-notice'),text:scroller.textContent!.replace(/\s+/g,' ')};
+ };
+ const fresh=layout();
+ expect(fresh.ids.length).toBeGreaterThan(0);
+ member={status:'ready',updating:true};view.rerender(withAdapter(adapter,<Overview coordinatorId="coord"/>));
+ expect(layout()).toEqual(fresh);
+ member={status:'error'};view.rerender(withAdapter(adapter,<Overview coordinatorId="coord"/>));
+ const failed=layout();
+ expect(failed.ids).toEqual(fresh.ids);expect(failed.before).toBe(fresh.before);expect(failed.notice).toBe(false);
+ // The actionable failure floats over the panel foot, outside the scroller.
+ expect(view.container.querySelector('.wp-task-panel>.wp-task-load-notice')?.getAttribute('role')).toBe('alert');
+ member={status:'ready'};view.rerender(withAdapter(adapter,<Overview coordinatorId="coord"/>));
+ expect(layout()).toEqual(fresh);
+ expect(view.container.textContent).not.toMatch(/Last known|Updating|Loading tasks|unavailable/i);
 });

@@ -1,4 +1,5 @@
-import { BACKGROUND_RUNNING_REASON, hasFreshBackgroundWork } from '../background-activity';
+import { BACKGROUND_RUNNING_REASON } from '../background-activity';
+import { freshBackground, ownWorking, TURN_RUNNING } from '../working';
 // Pure view model of the Overview: classification of one thread, grouping, counts, paging, time.
 // Rules: spec/m2/screens.md section 3 (M1 Q3 [checked]); no SDK imports, so it is unit-tested directly.
 import { GROUP_PAGE_SIZE, FINISHED_NOT_CLOSED_REASON } from "../types";
@@ -93,7 +94,7 @@ export function compareRows(a: ProjectThread, b: ProjectThread): number {
 }
 
 /** Only a resolved mark or archive closes a task: a declared Done that is still open needs attention. */
-export const isThreadWorking = (thread: ProjectThread): boolean => ['active','starting','stopping'].includes(thread.status) || thread.status === 'idle' && hasFreshBackgroundWork(thread);
+export const isThreadWorking = (thread: ProjectThread): boolean => ownWorking(thread);
 const TASK_GROUP = {queued:'queued',error:'error','needs-you':'taskNeedsYou',working:'working','needs-attention':'needsAttention',blocked:'blocked',ready:'idle',done:'needsAttention'} as const;
 /** Both cards and panel use the host thread snapshot for current activity.
  * A slower task RPC cannot keep an idle thread spinning after its background work stops. */
@@ -105,9 +106,9 @@ export function currentTaskOutcome(thread: ProjectThread, outcome?: OutcomeView)
   if (runtime.group === 'needsYou') return {...outcome,taskStatus:'needs-you',nextActor:'owner'};
   if (runtime.group === 'error') return {...outcome,taskStatus:'error',nextActor:'coordinator',taskReason:'Error'};
   if (runtime.group === 'queued') return {...outcome,taskStatus:'queued',nextActor:'agent'};
-  if (['active','starting','stopping'].includes(thread.status)) return outcome;
+  if (TURN_RUNNING.includes(thread.status)) return outcome;
   const backgroundEligible = inferredIdle || outcome.taskStatus === 'working' && outcome.taskReason === BACKGROUND_RUNNING_REASON;
-  if (thread.status === 'idle' && backgroundEligible && hasFreshBackgroundWork(thread)) return {...outcome,taskStatus:'working',nextActor:'agent',taskReason:BACKGROUND_RUNNING_REASON};
+  if (backgroundEligible && freshBackground(thread)) return {...outcome,taskStatus:'working',nextActor:'agent',taskReason:BACKGROUND_RUNNING_REASON};
   if (outcome.taskStatus !== 'working') return outcome;
   return {...outcome,taskStatus:'needs-attention',nextActor:'coordinator',taskReason:outcome.taskReason === BACKGROUND_RUNNING_REASON ? FINISHED_NOT_CLOSED_REASON : outcome.taskReason || FINISHED_NOT_CLOSED_REASON};
 }

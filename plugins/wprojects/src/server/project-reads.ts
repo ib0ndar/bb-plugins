@@ -11,6 +11,9 @@ import {projectStateSpans} from "./project-state-stages";
 import {outsideStageObservation} from "./stage-observation";
 import {readNativePlans} from "./native-plan-read";
 import { readBatches } from "./read-batches";
+import { createKeptState, KEPT_CALLERS } from "./kept-state";
+import { versioned } from "./state-versions";
+import { stateWire } from "../bb-adapter-server";
 // One project flight for display RPCs, mutation readbacks and the CLI.
 import { createCoalescer, type ReadJoiners } from "../coalesce";
 import type { createServerAdapter, serverRuntime } from "../bb-adapter-server";
@@ -31,22 +34,45 @@ interface ReadDeps {
   labelNotice(id: string): string | undefined;
   /** A coordinator's startup recovery: joins the start pass that saw it, else recovers this project only (README § Startup recovery). */
   recoverCoordinator(projectId: string, coordinatorId: string): Promise<unknown>;
+  /** Kept display state (default on). Off: every read builds, as build-semantics tests need. */
+  keep?: boolean;
 }
 
-export function createProjectReads({ adapter, runtime, brain, protocol, reconcile, labelNotice, recoverCoordinator, board }: ReadDeps): ProjectReads {
+export function createProjectReads({ adapter, runtime, brain, protocol, reconcile, labelNotice, recoverCoordinator, board, keep = true }: ReadDeps): ProjectReads {
   const recoveredCoordinators = new Map<string,string>();
   // Display demand joins the build; explicit demand shares one fresh follow-up.
   const projectReads = createCoalescer<ProjectState>();
+  // A fresh build: an owner refresh (README § Settled reads) never joins a running build; a follow-up refreshes when any
+  // caller sharing it asked. Every settled build becomes the project's kept state.
+  const build = (projectId: string, mode: 'explicit' | 'display', caller: StateReadCaller, refresh = false): Promise<ProjectState> =>
+    projectReads(projectId, joiners => {
+      const own = refresh || Object.entries(joiners).some(([c,n])=>n&&refreshes(c as StateReadCaller));
+      const job = () => own ? refreshed(()=>readPass(projectId, caller,joiners)) : readPass(projectId, caller,joiners);
+      return keep ? kept.track(projectId, own, job) : job();
+    }, refresh?'explicit':mode, caller);
+  // The background archived refresh has its own flight, beside the project's: it is slow (daily p90 24 s), and a mutation
+  // readback or a signal's rebuild must not queue behind it. Concurrent builds of one project are safe: each has its own
+  // listing pass, and SettledReads keeps no read that overlaps a write or a thread event.
+  const refreshReads = createCoalescer<ProjectState>();
+  // Kept display state (README § Kept display state): display callers get the last settled build at once.
+  const kept = createKeptState({
+    generation: id => adapter.stateGeneration?.(id) ?? 0,
+    announce: id => adapter.announceState?.(id),
+    build: (id, refresh) => refresh
+      ? refreshReads(id, joiners => kept.track(id, true, () => refreshed(() => readPass(id, 'event', joiners))))
+      : build(id, 'explicit', 'event'),
+    version: state => state.enabled ? versioned(state, stateWire)?.version : undefined,
+    logError: runtime.logError,
+  });
   const projectState = (projectId: string, mode: 'explicit' | 'display' = 'explicit', caller: StateReadCaller = 'other',recovery?:StateRecoveryCause): Promise<ProjectState> => {
     try{if(recovery)adapter.deliveryLog?.('wprojects-state-recovery '+JSON.stringify({projectId:/^proj_[a-zA-Z0-9]+$/.test(projectId)?projectId:'',recovery}));}catch{/* Diagnostics cannot change read admission. */}
-    // An owner refresh (README § Settled reads) never joins a running build; a follow-up refreshes when any caller sharing it asked.
-    const own=refreshes(caller);
-    return projectReads(projectId, joiners => own||Object.entries(joiners).some(([c,n])=>n&&refreshes(c as StateReadCaller))
-      ? refreshed(()=>readPass(projectId, caller,joiners)) : readPass(projectId, caller,joiners), own?'explicit':mode,caller);
+    if (!keep) return build(projectId, mode, caller, refreshes(caller));
+    // Without a kept build (startup) a display caller joins the running build, typically the prewarm: a signal during it
+    // rebuilds behind it and announces (kept-state `track`). Other callers keep post-call freshness.
+    return kept.read(projectId, caller, () => build(projectId, KEPT_CALLERS.has(caller) && recovery !== 'deadline' ? 'display' : mode, caller, refreshes(caller)), recovery);
   };
-  // Intent, not mode: the app always reads fresh. Mount, retry and deadline reads come as `explicit`, the CLI as `cli`;
-  // event, visibility and reconnect ticks (`event`) repair the app's event stream, not server state.
-  const refreshes=(caller:StateReadCaller)=>caller==='explicit'||caller==='cli';
+  // Only the CLI refreshes on demand; display builds refresh in the background at most every KEPT_REFRESH_MS.
+  const refreshes=(caller:StateReadCaller)=>caller==='cli';
   const refreshed=<T,>(job:()=>T):T=>adapter.settled?adapter.settled.refresh(job):job();
   // One build lists the project's live threads once (the coordinator, status and idle reads all share it); archived rows
   // stay settled between builds (README § Settled reads). The next build lists again.
@@ -146,7 +172,7 @@ export function createProjectReads({ adapter, runtime, brain, protocol, reconcil
     if (!thread) throw new RpcRefusal("not_found", "Thread not found");
     return { projectId: thread.projectId, threadId };
   }
-  return { projectState, state, context };
+  return { projectState, state, context, prewarm: kept.prewarm, close: kept.close };
 }
 
 /** An invalid `rhythm` block turns rhythm off and names its field here (coordinator-rhythm). */

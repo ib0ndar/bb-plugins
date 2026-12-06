@@ -4,8 +4,8 @@ import type {PluginAppBuilder,PluginSidebarThread,PluginThreadActionTarget} from
 import {act,cleanup,fireEvent,render,renderHook,screen,waitFor,within} from '@testing-library/react';
 import {afterEach,beforeEach,expect,it,vi} from 'vitest';
 import {Overview} from './app/Overview';
-import {uiStore} from './app/store';
-import {makeAdapter,makeState,makeWorld,withAdapter} from './app/test-utils';
+import {overviewStore,uiStore} from './app/store';
+import {MERGED_ENV,makeAdapter,makeState,makeWorld,withAdapter} from './app/test-utils';
 import {todoPlanView,type ThreadPlansResult} from './app/thread-plans';
 import {threadHref} from './thread-href';
 
@@ -63,7 +63,7 @@ function threadChanged(id:string,projectId:string,changes:string[]){
 }
 const project='board-project',other='destination-project',coord='board-coord',otherCoord='destination-coord';
 const thread=(id:string,over:Partial<PluginSidebarThread>={}):PluginSidebarThread=>({
-  id,displayTitle:id,projectId:project,parentThreadId:null,archivedAt:null,environment:null,isHidden:false,isArchived:false,
+  id,displayTitle:id,projectId:project,parentThreadId:null,archivedAt:null,environment:{id:MERGED_ENV},isHidden:false,isArchived:false,
   status:'idle',runtimeStatus:'idle',hasPendingInteraction:false,isUnread:false,indicator:'none',
   activity:{backgroundCommands:0,backgroundAgents:0},providerId:'codex',latestAttentionAt:22,createdAt:20,updatedAt:22,href:threadHref(project,id),...over,
 } as PluginSidebarThread);
@@ -103,6 +103,9 @@ function serve(resolved:Record<string,boolean>){
     return {};
   });
 }
+/** On hold starts collapsed (owner, 2026-12-05); these tests read its rows. */
+const openOnHold=()=>overviewStore(coord).toggleGroup('On hold');
+const segments=()=>screen.queryAllByTestId('row-progress').map(bar=>Array.from(bar.querySelectorAll('i')).map(i=>i.dataset.status));
 const openHistory=()=>{
   const section=screen.getByTestId('group-resolved');
   const heading=within(section).getByRole('button',{name:/Resolved/});
@@ -115,6 +118,7 @@ it('judges only a native root, moves it to Resolved and Reopens it in the projec
   sdk.list={status:'ready',threads:[thread(coord,{latestAttentionAt:0}),standalone,child],projects:[]};
   const marks:Record<string,boolean>={};
   serve(marks);
+  openOnHold();
   const view=mount();
   const sidebar=renderHook(()=>useListThreads());
   const standaloneRow=(await screen.findByRole('button',{name:standalone.id})).closest('article')!;
@@ -137,7 +141,8 @@ it('judges only a native root, moves it to Resolved and Reopens it in the projec
   await act(async()=>projectMembershipChanged(project));
   expect(sdk.membership.mock.calls.length).toBe(readsBefore+1);
   expect(sdk.listeners.get('project:changed')?.size).toBe(1);
-  expect(screen.getByText('Updating…')).toBeTruthy();
+  // A membership re-read keeps the rows in place with no loading text over them.
+  expect(screen.queryByText('Updating…')).toBeNull();
   expect(sidebar.result.current.status).toBe('loading');
   expect(sidebar.result.current.rows.find(row=>row.thread.id===standalone.id)?.projectId).toBe(project);
   expect(within(history).getByRole('button',{name:'Standalone'})).toBeTruthy();
@@ -180,7 +185,7 @@ it('does not grant board writes when the SDK cannot independently verify members
   mount();
   expect(await screen.findByRole('button',{name:'Unverified'})).toBeTruthy();
   expect(screen.queryByRole('button',{name:'Resolve'})).toBeNull();
-  expect(screen.queryByRole('button',{name:'Resolve landed'})).toBeNull();
+  expect(screen.queryByRole('button',{name:'Close merged'})).toBeNull();
   expect(sdk.call.mock.calls.some(([method])=>method==='setResolved')).toBe(false);
 });
 
@@ -199,7 +204,7 @@ it('moves a hidden helper prompt with native membership, not by its stale parent
   await act(async()=>threadChanged(helper.id,project,['status-changed']));
   expect(sdk.membership.mock.calls.length).toBe(readsBefore);
   await act(async()=>threadChanged(helper.id,other,['parent-changed']));
-  expect(screen.getByText('Updating…')).toBeTruthy();
+  expect(screen.queryByText('Updating…')).toBeNull();
   expect(screen.getByRole('region',{name:'Your turn'})).toBeTruthy();
   expect(sdk.membership.mock.calls.slice(readsBefore)).toHaveLength(1);
   expect(sdk.membership.mock.lastCall?.[0]).toMatchObject({threadIds:[helper.id],includeHidden:true});
@@ -277,26 +282,28 @@ function serveNativePlans(roots:readonly string[],recorded?:typeof stockPlan){
 it('keeps the active stock plan visible during a same-key refresh without granting bulk resolution',async()=>{
   serveNativePlans(['Same-key root']);
   const view=mount();
-  expect(await screen.findByText('0/1')).toBeTruthy();
+  await waitFor(()=>expect(segments()).toHaveLength(1));
+  const bar=segments();expect(bar[0]).toHaveLength(1);
   const prior=sdk.call.getMockImplementation()!;
   let release!:()=>void;
   sdk.call.mockImplementation((method,input)=>method==='threadPlans'?new Promise(resolve=>{release=()=>resolve(prior(method,input));}):prior(method,input));
   await act(async()=>{void view.plans().refresh();});
   expect(view.plans().status).toBe('loading');
-  expect(screen.getByText('0/1')).toBeTruthy();
-  expect(screen.queryByRole('button',{name:'Resolve landed'})).toBeNull();
+  expect(segments()).toEqual(bar);
+  expect(screen.queryByRole('button',{name:'Close merged'})).toBeNull();
   await act(async()=>release());
-  expect(screen.getByText('0/1')).toBeTruthy();
-  expect(screen.queryByRole('button',{name:'Resolve landed'})).toBeNull();
+  expect(segments()).toEqual(bar);
+  expect(screen.queryByRole('button',{name:'Close merged'})).toBeNull();
 });
 
 it.each([[[]],[['Second root']],[['First root','Second root']]] as [string[]][])('resolves only native roots with a completed plan after active → idle (failed: %j)',async(failed)=>{
   const roots=['First root','Second root'];
   const native=serveNativePlans(roots);
   const view=mount();
-  expect(await screen.findByText('Working · Verify First root')).toBeTruthy();
-  await waitFor(()=>expect(screen.getAllByText('0/1')).toHaveLength(2));
-  expect(screen.queryByRole('button',{name:'Resolve landed'})).toBeNull();
+  // A working row shows its progress as a bar; the step text lives in the thread's Plan chip.
+  await waitFor(()=>expect(segments().map(bar=>bar.length)).toEqual([1,1]));
+  expect(screen.queryByText('Verify First root')).toBeNull();
+  expect(screen.queryByRole('button',{name:'Close merged'})).toBeNull();
   expect((await native.rpc.judgedEndings({threadIds:roots})).facts).toEqual({});
   native.finish(failed);
   view.refresh();
@@ -313,16 +320,14 @@ it.each([[[]],[['Second root']],[['First root','Second root']]] as [string[]][])
   const finished=await screen.findByRole('region',{name:'Finished'});
   await waitFor(()=>expect(within(finished).getAllByTestId('thread-card')).toHaveLength(2));
   if(!eligible.length){
-    expect(within(finished).queryByRole('button',{name:'Resolve landed'})).toBeNull();
+    expect(within(finished).queryByRole('button',{name:'Close merged'})).toBeNull();
     expect(native.marks).toEqual({});
     return;
   }
   const first=within(finished).getByRole('button',{name:eligible[0]}).closest('article')!;
   expect(within(first).queryByText('Archive '+eligible[0])).toBeNull();
-  fireEvent.click(within(first).getByText('Details'));
-  fireEvent.click(within(first).getByRole('button',{name:'Toggle steps: '+eligible[0]}));
-  expect(within(first).getByText('Archive '+eligible[0]).closest('details')).toBeTruthy();
-  fireEvent.click(await within(finished).findByRole('button',{name:'Resolve landed'}));
+  expect(Array.from(within(first).getByTestId('row-progress').querySelectorAll('i')).map(i=>i.dataset.status)).toEqual(['completed']);
+  fireEvent.click(await within(finished).findByRole('button',{name:'Close merged'}));
   await waitFor(()=>expect(native.marks).toEqual(Object.fromEntries(eligible.map(id=>[id,true]))));
   expect(within(openHistory()).getAllByTestId('thread-card')).toHaveLength(eligible.length);
 });
@@ -332,9 +337,10 @@ it('replays the recorded stock canary through the server reader and shows the sa
   const id='Echo canary';
   const native=serveNativePlans([id],stockPlan);
   const view=mount();
-  expect(await screen.findByText('3/3')).toBeTruthy();
+  await waitFor(()=>expect(segments()).toHaveLength(1));
+  expect(segments()[0]).toHaveLength(3);
   expect(view.plans().plans[id]?.current?.sourceSeq).toBe(20);
-  expect(screen.queryByRole('button',{name:'Resolve landed'})).toBeNull();
+  expect(screen.queryByRole('button',{name:'Close merged'})).toBeNull();
   native.finish();
   view.refresh();
   await act(async()=>{await view.plans().refresh();});
@@ -343,11 +349,9 @@ it('replays the recorded stock canary through the server reader and shows the sa
   expect(facts[id]?.completedPlan).toMatchObject({planRevision:20,messageRevision:30,
     steps:['Hear the prompt','Echo "hello canary"','Write the receipt']});
   const finished=await screen.findByRole('region',{name:'Finished'});
-  const details=within(finished).getByText('Details');
-  fireEvent.click(details);
-  fireEvent.click(within(finished).getByRole('button',{name:'Toggle steps: '+id}));
-  expect(within(finished).getByText('Write the receipt').closest('details')).toBe(details.closest('details'));
-  fireEvent.click(within(finished).getByRole('button',{name:'Resolve landed'}));
+  expect(within(finished).queryByText('Write the receipt')).toBeNull();
+  expect(Array.from(within(finished).getByTestId('row-progress').querySelectorAll('i')).map(i=>i.dataset.status)).toEqual(['completed','completed','completed']);
+  fireEvent.click(within(finished).getByRole('button',{name:'Close merged'}));
   await waitFor(()=>expect(native.marks).toEqual({[id]:true}));
 });
 
@@ -374,13 +378,14 @@ it('shows a retryable board error when the shared project graph returns 503',asy
     if(offline)throw Object.assign(Error('Service unavailable'),{status:503});
     return sdk.list.threads;
   });
+  openOnHold();
   mount();
-  expect(await screen.findByText("Couldn't refresh threads")).toBeTruthy();
+  expect(await screen.findByText("Couldn’t refresh. Showing the last known state.")).toBeTruthy();
   expect(screen.queryByRole('button',{name:'Resolve'})).toBeNull();
   offline=false;
   fireEvent.click(screen.getByRole('button',{name:'Try again'}));
   expect(await screen.findByRole('button',{name:'Resolve'})).toBeTruthy();
-  expect(screen.queryByText("Couldn't refresh threads")).toBeNull();
+  expect(screen.queryByText("Couldn’t refresh. Showing the last known state.")).toBeNull();
 });
 
 it('withholds Reopen only in the history family with a refused helper gate',async()=>{
@@ -394,7 +399,7 @@ it('withholds Reopen only in the history family with a refused helper gate',asyn
   const card=(id:string)=>within(history.getByRole('button',{name:id}).closest('[data-testid="thread-card"]') as HTMLElement);
   expect(await card(peer.id).findByRole('button',{name:'Reopen'})).toBeTruthy();
   expect(card(root.id).queryByRole('button',{name:'Reopen'})).toBeNull();
-  expect(screen.queryByText("Couldn't refresh threads")).toBeNull();
+  expect(screen.queryByText("Couldn’t refresh. Showing the last known state.")).toBeNull();
   expect(screen.queryByRole('button',{name:'Try again'})).toBeNull();
 });
 
@@ -409,11 +414,12 @@ it('isolates a standalone helper gate from its request and a finished neighbour'
   expect(await resolution.chatMarks([child])).toEqual({resolved:{}});
   expect(await native.rpc.judgedEndings({threadIds:[child]})).toEqual({facts:{},unavailable:[]});
   mount();
-  const request=(await screen.findByText(/Review helper · Your decision is needed/)).closest('article')!;
-  const bulk=await screen.findByRole('button',{name:'Resolve landed'});
-  expect(screen.queryByText("Couldn't refresh threads")).toBeNull();
-  const ask=within(request).getByText(/Review helper · Your decision is needed/).parentElement!;
-  expect(within(ask).getByRole('button',{name:'Open chat'}).dataset.threadId).toBe(child);
+  const request=(await screen.findByText((_,node)=>node?.getAttribute('data-testid')==='row-reason'&&node.textContent==='Review helper · Your decision is needed')).closest('article')!;
+  const bulk=await screen.findByRole('button',{name:'Close merged'});
+  expect(screen.queryByText("Couldn’t refresh. Showing the last known state.")).toBeNull();
+  // The whole row is the action and lands on the asking helper.
+  expect(within(request).queryByTestId('row-action')).toBeNull();
+  expect(within(request).getByTestId('row').dataset.threadId).toBe(child);
   expect(within(request).queryByRole('button',{name:/^(Resolve|Reopen)$/})).toBeNull();
   fireEvent.click(bulk);
   await waitFor(()=>expect(native.marks).toEqual({[finished]:true}));
@@ -430,10 +436,10 @@ it.each(['row','transport'])('keeps a single %s gate failure scoped to its sourc
   });
   mount();
   const card=(await screen.findByRole('button',{name:id})).closest('article')!;
-  expect(within(card).getByRole('button',{name:'Open chat'})).toBeTruthy();
-  expect(screen.queryByRole('button',{name:'Resolve landed'})).toBeNull();
+  expect(within(card).getByRole('button',{name:id})).toBeTruthy();
+  expect(screen.queryByRole('button',{name:'Close merged'})).toBeNull();
   expect(within(card).queryByRole('button',{name:'Resolve'})).toBeNull();
-  expect(!!screen.queryByText("Couldn't refresh threads")).toBe(failure==='transport');
+  expect(!!screen.queryByText("Couldn’t refresh. Showing the last known state.")).toBe(failure==='transport');
   expect(!!screen.queryByRole('button',{name:'Try again'})).toBe(failure==='transport');
 });
 it('isolates a former coordinator 403 while a verified neighbour retains Resolve landed',async()=>{
@@ -452,8 +458,8 @@ it('isolates a former coordinator 403 while a verified neighbour retains Resolve
   const prior=sdk.call.getMockImplementation()!;
   sdk.call.mockImplementation((method,input)=>method==='taskGates'?service.batch(input.threadIds):prior(method,input));
   mount();
-  expect(await screen.findByRole('button',{name:'Resolve landed'})).toBeTruthy();
-  expect(screen.queryByText("Couldn't refresh threads")).toBeNull();
+  expect(await screen.findByRole('button',{name:'Close merged'})).toBeTruthy();
+  expect(screen.queryByText("Couldn’t refresh. Showing the last known state.")).toBeNull();
   expect(screen.queryByRole('button',{name:'Try again'})).toBeNull();
 });
 
@@ -474,7 +480,7 @@ it('reports unreadable shared configuration for two standalone roots',async()=>{
   sdk.call.mockImplementation((method,input)=>method==='taskGates'?service.batch(input.threadIds):prior(method,input));
   mount();
   await screen.findByRole('button',{name:ids[0]});
-  expect(await screen.findByText("Couldn't refresh threads")).toBeTruthy();
+  expect(await screen.findByText("Couldn’t refresh. Showing the last known state.")).toBeTruthy();
   expect(screen.getByRole('button',{name:'Try again'})).toBeTruthy();
 });
 
@@ -489,9 +495,9 @@ it('keeps the live root fenced across an archived parent before and after pagina
   const view=mount(project,coord,archiveRows);
   await screen.findByRole('region',{name:'Finished'});
   await waitFor(()=>expect(document.querySelector('.wp-turn-board')?.getAttribute('data-stale')).toBe(null));
-  expect(screen.queryByRole('button',{name:'Resolve landed'})).toBeNull();
+  expect(screen.queryByRole('button',{name:'Close merged'})).toBeNull();
   archiveRows.push(toProjectThread(bridge));view.refresh();
-  expect(screen.queryByRole('button',{name:'Resolve landed'})).toBeNull();
+  expect(screen.queryByRole('button',{name:'Close merged'})).toBeNull();
   expect(native.marks).toEqual({});
 });
 
@@ -511,4 +517,21 @@ it('withholds history Reopen across the same archived parent on both sides of pa
   archiveRows.push(toProjectThread(bridge));view.refresh();
   await waitFor(()=>expect(card(root).queryByRole('button',{name:'Reopen'})).toBeNull());
   expect(card(peer).getByRole('button',{name:'Reopen'})).toBeTruthy();
+});
+
+// Verify finding F1 (thr_gzw87hscaj): a fully archived family is absent from the server's family map.
+it('keeps an archived helper inside its archived root in history',async()=>{
+  const live=thread('Live direction',{parentThreadId:coord});
+  const root=thread('Archived root',{parentThreadId:coord,isArchived:true,archivedAt:90});
+  const helper=thread('Archived helper',{parentThreadId:root.id,isArchived:true,archivedAt:91});
+  sdk.list={status:'ready',threads:[thread(coord,{latestAttentionAt:0}),live,root,helper],projects:[]};
+  serve({});
+  await serveResolution([]);
+  mount(project,coord,[toProjectThread(root),toProjectThread(helper)]);
+  await screen.findByTestId('group-resolved');
+  const history=within(openHistory());
+  await waitFor(()=>expect(history.getByRole('button',{name:root.id})).toBeTruthy());
+  const rootCard=history.getByRole('button',{name:root.id}).closest('[data-testid="thread-card"]');
+  const helperButton=history.queryByRole('button',{name:helper.id});
+  expect(helperButton===null||helperButton.closest('[data-testid="thread-card"]')===rootCard).toBe(true);
 });

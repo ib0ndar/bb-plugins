@@ -1,6 +1,6 @@
 .wp-agents-legend { margin: 12px; padding-top: 12px; border-top: 1px solid var(--border); font-size: 12px; color: var(--muted-foreground); }
 .wp-agents-legend button { display: flex; align-items: center; gap: 6px; min-height: 32px; text-align: left; }
-.wp-agents-legend button:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; border-radius: 3px; }
+.wp-agents-legend button:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; border-radius: var(--ds-r-xs, 4px); }
 .wp-agents-legend dl > div { margin-top: 12px; }
 .wp-agents-legend dt { display: flex; align-items: center; gap: 6px; color: var(--foreground); }
 .wp-agents-legend dd { margin: 2px 0 0 18px; }

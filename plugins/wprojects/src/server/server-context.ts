@@ -15,6 +15,10 @@ export interface ProjectReads {
   projectState(projectId: string, mode?: 'explicit' | 'display', caller?: StateReadCaller, recovery?:StateRecoveryCause): Promise<ProjectState>;
   state(threadId: string, mode?: 'explicit' | 'display', caller?: StateReadCaller, recovery?:StateRecoveryCause): Promise<ProjectState | null>;
   context(threadId: string): Promise<ToolContext>;
+  /** Kept display state: background builds of these projects shortly after activation. */
+  prewarm?(projectIds: () => readonly string[]): void;
+  /** Stops background builds (dispose). */
+  close?(): void;
 }
 
 export interface ServerCtx extends ProjectReads {

@@ -1,7 +1,7 @@
 import type {EnabledProjectState} from '../types';
 // Pure view model of the Threads panel: the app's live rows plus the server's outcome/mark facts, mapped onto the shared
 // direction model (src/server/direction-model.ts). One row per direction; helpers only feed their direction.
-import { hasFreshBackgroundWork } from "../background-activity";
+import { freshBackground } from "../working";
 import { buildDirectionModel, toModelNode, type DirectionModel, type ModelNode, type PanelRow } from "../server/direction-model";
 import { isNoteChip, type Chip, type HelperState } from "../server/disposition";
 import type { OutcomeView, ProjectThread } from "../types";
@@ -14,7 +14,7 @@ export type PanelGroup = typeof PANEL_GROUPS[number] | "quiet";
 
 export function toPanelNode(thread: ProjectThread, resolved: boolean, outcome: OutcomeView | undefined, lastResult: string | undefined): ModelNode {
   return toModelNode({ id: thread.id, parentId: thread.parentId, title: thread.title, createdAt: thread.createdAt, activityAt: thread.latestAttentionAt || thread.updatedAt, lastActivityAt: Math.max(thread.latestAttentionAt || thread.updatedAt || 0, outcome?.reopenedAt ?? 0),
-    unread: thread.isUnread, status: thread.status, pending: thread.hasPendingInteraction, queued: thread.queuedWork ?? "none", backgroundWork: thread.status === "idle" && hasFreshBackgroundWork(thread),
+    unread: thread.isUnread, status: thread.status, pending: thread.hasPendingInteraction, queued: thread.queuedWork ?? "none", backgroundWork: freshBackground(thread),
     archived: thread.archivedAt != null }, resolved, outcome, lastResult);
 }
 

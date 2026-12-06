@@ -26,7 +26,7 @@ describe("disposition (plan 4.1)", () => {
     ["queued helper does not imply execution", { helpers: [helper({queued:"waiting"})] }, "ready"],
     ["future scheduled send", { sendAt: NOW + 120_000 }, "waiting"],
     ["past scheduled send is not waiting", { sendAt: NOW - 1 }, "ready"],
-    ["fresh background work", { backgroundWork: true }, "ready"],
+    ["fresh background work (shared working rule)", { backgroundWork: true }, "working"],
     ["undelivered digest in the outbox", { outbox: 1 }, "ready"],
     ["error while retried work runs is not failed", { status: "active", queued: "failed" }, "working"],
     ["needs you beats working", { status: "active", pending: true }, "needsYou"],
@@ -70,7 +70,7 @@ describe("disposition (plan 4.1)", () => {
     expect(disposition(facts({ ...{ lastResult: "Shall I continue?" } as object })).state).toBe("ready");
   });
   it("classifies helper states", () => {
-    expect(helperState({ status: "idle", queued: "none", backgroundWork: true })).toBe("ended");
+    expect(helperState({ status: "idle", queued: "none", backgroundWork: true })).toBe("running");
     expect(helperState({ status: "idle", queued: "waiting", backgroundWork: false })).toBe("ended");
     expect(helperState({ status: "idle", queued: "failed", backgroundWork: false })).toBe("failed");
     expect(helperState({ status: "idle", queued: "none", backgroundWork: false })).toBe("ended");

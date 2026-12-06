@@ -108,6 +108,8 @@ export class ResolutionService {
   }
   async batch(threadIds: readonly string[]){
     const metadata=await sharedRead('metadataBatch',()=>this.adapter.metadataBatch(threadIds));
+    // Location only (id, project, parent, archive): the plugin's thread index, not three host reads per thread.
+    const locate=(id:string)=>(this.adapter.threadRow?this.adapter.threadRow(id):this.adapter.getThread(id)) as ReturnType<ServerAdapter['getThread']>;
     const coordinators=new Map<string,ReturnType<ServerAdapter['getThread']>>();
     const readProject=async(projectId:string)=>{
       const enabled=this.brain.isEnabled(projectId);
@@ -131,9 +133,9 @@ export class ResolutionService {
         let owner;
         if(meta.coordinatorThreadId){
           const id=meta.coordinatorThreadId;
-          if(!coordinators.has(id))coordinators.set(id,this.adapter.getThread(id));
+          if(!coordinators.has(id))coordinators.set(id,locate(id));
           owner=await coordinators.get(id);
-        }else owner=await this.adapter.getThread(threadId);
+        }else owner=await locate(threadId);
         if(!owner)throw Error('Task unavailable');
         const {projectId}=owner;
         located=true;
@@ -160,7 +162,7 @@ export class ResolutionService {
         // A former coordinator or unreadable metadata can refuse the row before
         // its project was located. Its own identity can still locate its family.
         if(!located && (meta.coordinatorThreadId || metadata[threadId]===null)){
-          const thread=await this.adapter.getThread(threadId).catch(()=>null);
+          const thread=await locate(threadId).catch(()=>null);
           if(thread)await projectFacts(thread.projectId);
         }
       }

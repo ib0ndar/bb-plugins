@@ -9,6 +9,9 @@
 | `src/app/thread-membership.ts`, `src/bb-adapter-app.ts` | Share confirmed membership across the sidebar and board. Stock inventory supplies display rows. After invalidation, bounded reads by thread ID confirm project, parent and lifecycle before enabling writes. A changed inventory sample revokes the pending read even if the thread moved back. Archived Reopen carries the confirmed row project to each write. |
 | `src/app/Sidebar.tsx`, `ChatMark.tsx`, `SidebarSlider.tsx` | Render owner attention and the native chat rows. The desktop thumb uses the host scroll owner and pointer capture. |
 | `src/app/Overview.tsx`, `TurnBoard.tsx`, `ThreadCards.tsx` | Present the four live groups, per-helper conversation targets, row details and paged history. At idle, the server folds completed planSteps from the root turn’s event stream and binds the plan to the judged message revision. A named taskGates refusal fences the affected family while its request and chat target remain visible. A failed batch transport retains the board refresh notice. Bulk resolution requires this proof, current family coverage and landed git facts. The server checks the project shown to the owner before resolving or reopening. |
+| `src/app/TurnBoard.tsx`, `TurnRow.tsx`, `turn-board.css` | Board redesign (2026-12-05, openspec `board-redesign`): one row per task — status glyph, title, one reason line, at most one action (Your turn only), age — and a progress line that opens steps, helpers, secondary reasons and the landing track. Rows are memoized on a signature of what they show. `withCountdowns` merges Nudger countdowns into idle rows without a current S1 ending. The board is a size container; at 440px and below rows take 44px touch targets. |
+| `src/app/continuations.ts`, `useContinuations` in `src/bb-adapter-app.ts` | SDK-free countdown model and the adapter hook that reads `nudger_continuations_v1` for the board roots, re-reads at the due time, and acts with `nudger_continuation_send_now_v1` / `nudger_continuation_cancel_v1`. A missing or failing Nudger yields no countdowns and no buttons. |
+| `src/app/Banners.tsx` | `Banners`: notices that block starting tasks, above the list. `NoticeFootnote`: informational notices under it. One sentence and at most one button each; no command, id, path or raw error. |
 
 The previous board groups below document the historical presentation and existing server counts. Design A uses turn groups for the live board and keeps resolution history separate.
 
@@ -36,11 +39,20 @@ project, so these rows do not request WProjects project configuration. Native pi
 metadata continues to control Pinned membership; unknown standard projects still
 require coordinator classification.
 
-The sidebar lists root chats only, so a root row stands for its subtree
-(`subtreeIndicator` in `thread-signal.ts`): any non-archived, non-hidden
-descendant from any project that needs the owner or is working lifts the root's
-mark. Failure, unread and queued sends stay the root's own, as in bb's collapsed
-parent rows (2026-11-26, owner card).
+The sidebar lists root chats only, so a root row stands for its subtree. One
+working rule, `src/working.ts`, serves the sidebar, Task Board, Tasks board,
+classification and Threads panel: a thread works when its turn runs
+(starting/active/stopping) or its background commands/agents are fresh under
+`hasFreshBackgroundWork` (30-minute quiet window); `workingIds` rolls that up
+through open (non-archived, non-resolved) ancestors. The sidebar passes the
+rolled-up answer to `threadTurn`, so a root whose child runs, or whose child has
+fresh background work, shows Working; the board lists such children as their
+own working details. Needs you and Failed keep precedence. Needs you rolls up the
+same way (`askingIds`, through `rollUp` in the same module): a root whose open
+descendant has a native question or input request shows Needs you, above its own
+Working or Failed; descendant failure and unread stay their own (2026-11-26 owner
+card, restored after a95383fc dropped it). (2026-12-06, owner-approved working rule;
+replaces the 2026-11-26 `subtreeIndicator`.)
 
 
 ### Native conversation opening (Board latency, 2026-11-12)
@@ -298,7 +310,7 @@ Resolve callbacks and their latest-action proxies are created by top-level adapt
 | `src/app/views.ts`, `AgentsView.tsx`, `AgentsTabs.tsx`, `AgentsTable.tsx`, `agents-views.css` | View arrangements over one loaded tree: defaults, urgency tags, session filters with ancestors, flat table and render fallback. Legacy AgentsTree retains visible-only detail reads; pure AgentsTreeRows and the alternative renderers consume supplied facts. The no-data-path test guards alternatives; prune a view by removing its renderer branch and native setting option. |
 | `src/app/agents-focus.ts`, `AgentsLegend.tsx`, `agents-legend.css`, `agents-focus.css` | Pulse requests coordinator-scoped heading focus across header/panel mounts; subthread opens wait on the coordinator header and retry while host tab visibility settles, requests expire after two seconds; session-only legend reuses status marks and overview disclosure state. |
 | `src/app/Pulse.tsx`, `pulse-model.ts`, `pulse.css`, `server/tasks-board-read.ts` | Header, home and sidebar consume task counts from the canonical Board projection, with unknown totals preserved on incomplete coverage. Roster reuses project reads without per-card polling. Router coordination agent counts are a separate diagnostic unit. |
-| `src/app/StatusMark.tsx`, `status.css`, `thread-signal.ts`, `ThreadSignal.tsx` | Owner-picked B ring family shared by panel rows/steps/helpers, cards, header and native chat rows; only Working rotates (including pending/stopping runtime threads), with reduced-motion support. Running capacity is text, not a Waiting glyph. Unread stays a neutral modifier. |
+| `src/app/StatusMark.tsx`, `status.css` | Owner-picked B ring family shared by panel rows/steps/helpers, cards, header and native chat rows; only Working rotates (including pending/stopping runtime threads), with reduced-motion support. Running capacity is text, not a Waiting glyph. Unread stays a neutral modifier. |
 | `src/app/classify.ts` | Shared task classification for chat cards and Threads; current host agent execution bounds Working, excluding lifecycle busy/queue/background waits; delayed task reads cannot animate idle tasks; terminal tasks join ordinary Idle rows with coordinator as next actor, including legacy ready snapshots; the retired readyToResolve group/labels are removed while native Unread remains separate; Queued/Error retain separate groups |
 | `src/app/task-snapshot.ts` | Validated bounded per-coordinator persistent display snapshot of full outcome status, marks, result lines and cutover; salvages valid entries, prunes old coordinators by each stored payload's `savedAt` tail, parsing none (README § Versioned state), and persists only changed facts. Overview reconciles fresh lifecycle/resolution, requires fresh verification for open rows, and never uses snapshots for actions |
 | `src/app/status-presentation.ts`, `src/app/marks-store.ts` | Per-project memory/localStorage last-known resolution display, shared batched background revalidation; presentation never authorizes strict input or navigation |

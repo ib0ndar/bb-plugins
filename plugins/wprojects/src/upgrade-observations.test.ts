@@ -143,10 +143,18 @@ describe('measured provider-question interruption on restart',()=>{
   expect(()=>comparePluginKv(measured.before,measured.after)).toThrow('Unmeasured mutable KV change');
   expect(()=>comparePluginKv(measured.before,measured.after,undefined,undefined,measured.restart)).not.toThrow();
  });
+ // Second measurement (2026-12-05): the turn end and the error status were written 1-2 ms before the host's
+ // interrupted event, the reverse of the first. Only membership in the restart window is a stable fact.
+ it('accepts the measured run where the host event lands after the turn end and the status change',()=>{
+  const late=JSON.parse(readFileSync(new URL('./fixtures/upgrade-provider-restart-late-event.json',import.meta.url),'utf8'));
+  expect(()=>comparePluginKv(late.before,late.after)).toThrow('Unmeasured mutable KV change');
+  expect(()=>comparePluginKv(late.before,late.after,undefined,undefined,late.restart)).not.toThrow();
+  expect(()=>comparePluginKv(late.before,late.after,undefined,undefined,{...late.restart,startedAt:late.restart.interruptedAt})).toThrow('Unmeasured mutable KV change');
+ });
  it.each([
   {phase:'after-install'},{threadId:'thr_other'},{turnId:'other-turn'},{interactionId:'qst_other'},
-  {interruptedAt:measured.restart.interruptedAt+1},{startedAt:measured.restart.interruptedAt+1},
-  {observedAt:measured.restart.interruptedAt-1},
+  {interruptedAt:measured.restart.observedAt+1},{interruptedAt:measured.restart.startedAt-1},
+  {startedAt:measured.restart.interruptedAt+1},{observedAt:measured.restart.interruptedAt-1},
  ])('refuses a mismatched or out-of-phase witness: %j',delta=>{
   expect(()=>comparePluginKv(measured.before,measured.after,undefined,undefined,{...measured.restart,...delta})).toThrow('Unmeasured mutable KV change');
  });

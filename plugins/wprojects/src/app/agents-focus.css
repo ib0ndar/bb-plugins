@@ -1,1 +1,1 @@
-.wp-agents-heading:focus { outline: 2px solid var(--ring); outline-offset: 2px; border-radius: 3px; }
+.wp-agents-heading:focus { outline: 2px solid var(--ring); outline-offset: 2px; border-radius: var(--ds-r-xs, 4px); }

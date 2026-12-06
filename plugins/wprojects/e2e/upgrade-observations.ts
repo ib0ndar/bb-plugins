@@ -108,13 +108,20 @@ function settledActivity(old:z.infer<typeof outcomeActivity>,next:z.infer<typeof
  const a=previous.data,b=current.data;
  const running=a.turns.flatMap((turn,i)=>turn.running?[i]:[]);
  if(!running.length||b.active!==undefined)return false;
- if(b.turns.some(turn=>turn.running||turn.endedAt===undefined||turn.endedAt>next.updatedAt))return false;
+ if(b.turns.some(turn=>turn.running||turn.endedAt===undefined))return false;
+ // A settled status follows its turn end, except the error of an interrupted question, which the witness bounds below.
+ const witnessed=next.status==='error'&&running.length===1?running[0]:undefined;
+ if(b.turns.some((turn,i)=>i!==witnessed&&turn.endedAt!>next.updatedAt))return false;
  if(next.status==='error'){
   const parsed=providerRestartSchema.safeParse(ctx.providerRestart);if(!parsed.success)return false;
   const w=parsed.data;
-  if(w.threadId!==id||old.updatedAt>w.startedAt||w.startedAt>w.interruptedAt||w.interruptedAt>next.updatedAt||next.updatedAt>w.observedAt||running.length!==1)return false;
+  // The host writes the turn end, the status change and its interrupted event within one restart, in no fixed
+  // millisecond order (measured: end = interrupted < status; and status < end < interrupted). All three must
+  // fall inside this phase's restart window, for the interrupted question's own thread and turn.
+  const inWindow=(at:number|undefined)=>at!==undefined&&w.startedAt<=at&&at<=w.observedAt;
+  if(w.threadId!==id||old.updatedAt>w.startedAt||!inWindow(w.interruptedAt)||!inWindow(next.updatedAt)||running.length!==1)return false;
   const i=running[0]!;
-  if(a.turns[i]!.id!==w.turnId||b.turns[i]!.endedAt!==w.interruptedAt)return false;
+  if(a.turns[i]!.id!==w.turnId||!inWindow(b.turns[i]!.endedAt))return false;
  }
  return running.every(i=>b.turns[i]!.endedAt!>=old.updatedAt);
 }

@@ -243,7 +243,7 @@ export function PinnedList({ entries, onReorder }: { entries: readonly PinEntry[
   for (const entry of entries) {
     // Rows keep their DOM order; only the slot moves, so nothing under the pointer reflows twice.
     if (preview && rest[preview.index] === entry.key) rows.push(slot);
-    rows.push(<div key={entry.key} data-pin-key={entry.key} className={`wp-pin${preview?.key === entry.key ? ' wp-pin-source' : ''}`} onKeyDown={event => nudge(entry.key, event)} onPointerDown={event => start(entry.key, event)}>
+    rows.push(<div key={entry.key} data-pin-key={entry.key} data-touch-drag className={`wp-pin${preview?.key === entry.key ? ' wp-pin-source' : ''}`} onKeyDown={event => nudge(entry.key, event)} onPointerDown={event => start(entry.key, event)}>
       {entry.node}
     </div>);
   }

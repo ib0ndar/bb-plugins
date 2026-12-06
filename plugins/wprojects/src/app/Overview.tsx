@@ -1,5 +1,6 @@
 import {useTasksReadPolicy} from './tasks-read-policy';
 import {TurnBoard} from './TurnBoard';
+import {gateFamilies} from './board-turns';
 import "./thread-card.css";
 import {useAgentsFocus} from './agents-focus';
 import {ThreadCards} from './ThreadCards';
@@ -8,15 +9,13 @@ import {boardThreadRoot} from '../thread-turn';
 import type {ProjectThread} from '../types';
 // Threads presentation consumes native plan facts; routing and closure stay in the backend.
 import { useLayoutEffect, useMemo, useRef, useState } from "react";
-import { Plus } from "lucide-react";
-import { Banners } from "./Banners";
+import { Banners, NoticeFootnote } from "./Banners";
 import { NewDirection } from "./NewDirection";
 import { useCoordinatorControls } from "./Controls";
 import { useAdapter } from "./adapter";
 
 
 import { t } from "./strings";
-import { useGuardedNavigation } from "./navigation-guard";
 import { taskSnapshots, reconcileTaskSnapshot } from "./task-snapshot";
 import {OverlayScrollArea} from './OverlayScrollArea';
 
@@ -29,7 +28,7 @@ const positions = new Map<string, {top:number; row?:string; group?:string; actio
 function Skeleton() {
   return (
     <div role="status" className="wp-skeleton" data-testid="overview-loading">
-      <span>{t("task.loading")}</span>
+      <span className="sr-only">{t("task.loading")}</span>
       {Array.from({ length: SKELETON_ROWS }, (_, i) => (
         <div key={i} className="wp-skeleton-row">
           <div className="size-3.5 animate-pulse rounded-full bg-muted" />
@@ -38,11 +37,6 @@ function Skeleton() {
       ))}
     </div>
   );
-}
-
-function ProfilesLink({ projectId }: { projectId: string }) {
-  const nav = useGuardedNavigation();
-  return <p className="px-3 py-2 text-xs text-muted-foreground">{t('threads.defaultSettings')} · <button type="button" className="underline" onClick={() => nav.route(`p/${projectId}/context/profiles`)}>{t('threads.setupProfiles')}</button></p>;
 }
 
 export function Overview({ coordinatorId, onRetry }: { coordinatorId: string; onRetry?: () => void }) {
@@ -68,15 +62,7 @@ export function Overview({ coordinatorId, onRetry }: { coordinatorId: string; on
   const scroller = useRef<HTMLDivElement | null>(null);
   const freshOutcomes = projectState.state?.enabled ? projectState.state.outcomes : undefined;
   const rowErrors=new Set(marks.rowErrors);
-  const familyRoots=marks.families?new Map<string,string>():undefined;
-  const blockedRows=new Set(marks.rowErrors);
-  for(const [id,family] of Object.entries(marks.families??{})){
-    const refused=family.some(member=>rowErrors.has(member));
-    for(const member of family){
-      familyRoots?.set(member,id);
-      if(refused)blockedRows.add(member);
-    }
-  }
+  const {familyRoots,blockedRows}=gateFamilies(marks.families,marks.rowErrors);
   const pendingMarks=marks.pending?.filter(id=>markIds.includes(id));
   const marksStatus=marks.boardStatus??marks.status;
   const verifiedMarks=useMemo(()=>Object.fromEntries(Object.entries(marks.marks).filter(([id])=>marks.verified?.[id] ?? marks.status === 'ready')),[marks.marks,marks.verified,marks.status]);
@@ -136,7 +122,9 @@ export function Overview({ coordinatorId, onRetry }: { coordinatorId: string; on
     projectState.status!=='ready'||!!projectState.displayFreshness||judgments?.status==='loading'||judgments?.status==='error'||!knownMarks||
     (marksStatus!=='ready'&&pendingMark===undefined);
   const stale=sourceStale||pendingMark!==undefined;
-  const activeComplete=(membership?memberStatus==='ready':threadsRes.activeComplete===true&&threadsRes.status==='ready'&&!threadsRes.stale)&&marksStatus==='ready'&&coveredPlans(ids,plans);
+  // Rows and their groups need only the complete inventory and marks; plans add progress, never membership.
+  const rowsComplete=(membership?memberStatus==='ready':threadsRes.activeComplete===true&&threadsRes.status==='ready'&&!threadsRes.stale)&&marksStatus==='ready';
+  const activeComplete=rowsComplete&&coveredPlans(ids,plans);
   const displayComplete=activeComplete&&(archive||!threadsRes.archive||threadsRes.archive.status==='ready');
   const position=useRef(positions.get(coordinatorId) ?? {top:0});
   const panelRef=useRef<HTMLDivElement|null>(null);
@@ -174,12 +162,12 @@ export function Overview({ coordinatorId, onRetry }: { coordinatorId: string; on
   const knownPlans=coveredPlans(ids,visiblePlans)||plans.status==='unavailable';
   if(ready&&(knownMarks||marksStatus==='error')&&knownPlans&&judgments?.status!=='loading'&&(projectState.state||projectState.status==='error'||display))painted.current=coordinatorId;
   const showRows=!disabled&&(ready||!!membership)&&painted.current===coordinatorId;
-  const readNotice=openError?t('task.openError'):retryIdentity?t('task.refreshError'):membership?.updating?'Updating…':marksStatus==='error'?t('task.refreshError'):archive?.error?'Could not load resolved tasks.':
+  // No text while refreshing or loading: only a failure, which keeps the last known rows dimmed, or a lasting gap.
+  const readNotice=openError?t('task.openError'):retryIdentity?t('task.refreshError'):membership?.updating?'':marksStatus==='error'?t('task.refreshError'):archive?.error?'Could not load resolved tasks.':
     memberStatus==='error'?t(showRows||threadsRes.stale?'task.refreshError':'task.loadError'):
     disconnected||projectState.status==='error'||judgments?.status==='error'?t('task.refreshError'):
     threadsRes.archive?.status==='error'?t('task.archiveError'):plans.status==='error'?t('plans.error'):
-    showRows&&stale?t('task.refreshing'):
-    ready&&!displayComplete&&!threadsRes.archive?.deferred?t(plans.status==='unavailable'?'plans.unavailable':!coveredPlans(ids,visiblePlans)?'plans.loading':threadsRes.archive?.status==='loading'?'rows.archiveLoading':'rows.stateLoading'):'';
+    ready&&!displayComplete&&!threadsRes.archive?.deferred&&plans.status==='unavailable'?t('plans.unavailable'):'';
   const notice=readNotice;
   const projectId=projectState.state?.projectId;
   useAgentsFocus(title,coordinatorId);
@@ -188,22 +176,24 @@ export function Overview({ coordinatorId, onRetry }: { coordinatorId: string; on
   }}>
    <header className="wp-task-toolbar flex shrink-0 items-center gap-2"><span ref={title} tabIndex={-1} className="wp-task-heading">{t('panel.heading')}</span>
     {!disabled&&!archive&&threadsRes.archive?.deferred&&<button type="button" className="text-xs text-muted-foreground" onClick={()=>setHistoryFor(coordinatorId)}>{t('rows.loadHistory')}</button>}
-    {!disabled&&<button type="button" className="wp-new-button" aria-label={t('panel.new.aria')} data-testid="new-direction-button" disabled={!!retryIdentity||!projectState.state?.enabled} onClick={()=>setCreating(true)}><Plus size={14}/><span>{t('panel.new')}</span></button>}
    </header>
 
    {creating&&<NewDirection coordinatorId={coordinatorId} projectId={projectId} onClose={()=>setCreating(false)}/>}
+   {/* Owner rule 2026-12-05: no status text row. Only an actionable failure shows, floating over the
+       panel's foot so no row moves; loading, stale and "unavailable" states keep the last rows silently. */}
+   {notice&&(openError||needsRetry)&&<div className="wp-task-load-notice" role="alert" title={notice}><span>{notice}</span><span>{(openError||!membership?.updating||retryIdentity)&&<button type="button" onClick={retry}>{readNotice===t('task.refreshError')?'Try again':t('task.retry')}</button>}</span></div>}
    <OverlayScrollArea viewportRef={scroller} onScroll={event=>{if(pendingScroll.current!==null)return;position.current={...position.current,top:event.currentTarget.scrollTop};positions.set(coordinatorId,position.current);}}>
-    <div className="wp-task-load-notice" role={openError||needsRetry?'alert':'status'} title={notice}><span>{notice}</span><span>{notice&&(openError||needsRetry&&(!membership?.updating||retryIdentity))&&<button type="button" onClick={retry}>{readNotice===t('task.refreshError')?'Try again':t('task.retry')}</button>}</span></div>
-    {disabled?<section role="status" data-testid="banner-disabled"><p>{t('banner.disabled.title')}</p><code>{t('banner.disabled.command',{projectId:projectId!})}</code></section>:showRows&&<Banners hideImplicit state={projectState.state} configurationError={projectState.error} controls={controls}/>}
-    {showRows&&projectState.state?.enabled&&projectState.state.implicitProfile&&<ProfilesLink projectId={projectState.state.projectId}/>}
+    {disabled?<section className="wp-notice" data-block="" role="status" data-testid="banner-disabled"><span><b>{t('banner.disabled.title')}</b>{t('banner.disabled.body')}</span></section>:showRows&&<Banners state={projectState.state} configurationError={projectState.error} controls={controls}/>}
     {!disabled&&!showRows&&!needsRetry&&<Skeleton/>}
     {!disabled&&memberStatus==='error'&&!showRows&&<div role="alert" data-testid="overview-error">{t('overview.error.body')}</div>}
 
     {showRows&&<TurnBoard threads={members} coordinatorId={coordinatorId} state={enabledState} judged={judgments?.data??{}} marks={displayMarks} blockedRows={blockedRows} familyRoots={familyRoots}
-      resolve={id=>marks.setResolved(id,true,projectId)} helperProgress={helperProgress} plans={visiblePlans} freshPlans={plans} sourceStale={sourceStale} pendingMark={pendingMark} canShowEmpty={!stale&&!needsRetry&&!archive?.busy&&historyRows.length===0} onError={setOpenError}/>}
+      resolve={id=>marks.setResolved(id,true,projectId)} helperProgress={helperProgress} plans={visiblePlans} freshPlans={plans} sourceStale={sourceStale} pendingMark={pendingMark} canShowEmpty={!stale&&!needsRetry&&!archive?.busy&&historyRows.length===0} onError={setOpenError}
+      refreshFailed={needsRetry} onNew={projectState.state?.enabled&&!retryIdentity?()=>setCreating(true):undefined}/>}
     {showRows&&(historyRows.length>0||archive?.more)&&<ThreadCards {...{coordinatorId,outcomes,cutover,projectId,lastResults,helperProgress}}
       threads={historyRows} plans={visiblePlans} marks={displayMarks} historyOnly stale={stale} blockedRows={blockedRows}
       resolvedPaging={resolvedMore||archive?{more:resolvedMore,busy:archive?.busy??false,load:loadResolved}:undefined}/>}
+    {showRows&&<NoticeFootnote state={projectState.state}/>}
    </OverlayScrollArea>
   </div>;
 }

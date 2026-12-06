@@ -38,6 +38,8 @@ export type ThreadCardComponentProps = ThreadCardProps & { coordinatorId?: strin
 export interface AppAdapterExt extends AppAdapter {
   useBoardMembers?(projectId:string|undefined): {threads:readonly import('../types').ProjectThread[];status:'loading'|'error'|'ready';updating?:boolean;refresh?():void};
   useJudgedEndings?(threads:readonly import('../types').ProjectThread[]): {data:Readonly<Record<string,import('../thread-turn').JudgedEnding>>;status:'loading'|'error'|'ready';refresh?():Promise<void>};
+  /** Automatic-continuation countdowns of the listed threads, with Continue now / Stop while the engine answers. */
+  useContinuations?(threadIds:readonly string[],revision:string):import('./continuations').ContinuationsResult;
   useBoardArchive?(coordinatorId:string):Pick<ReturnType<import('./resolved-pages').ResolvedPages['get']>,'rows'|'more'|'busy'|'error'>&Partial<Pick<ReturnType<import('./resolved-pages').ResolvedPages['get']>,'target'|'category'>>&{morePage(target?:number):void|boolean|Promise<boolean>;reload():void};
   useCardState(coordinatorId:string,thread:import("../types").ProjectThread|undefined,marks:ResolvedMarksExt,threads:readonly import("../types").ProjectThread[]): import("./card-state").CardStateResult;
   /** Native route state, never the last requested target. */

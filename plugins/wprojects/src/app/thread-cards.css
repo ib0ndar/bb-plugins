@@ -8,26 +8,26 @@
 /* B2/v1.2: title line opens the chat; the whole metrics line opens the plan. */
 .wp-thread-card{position:relative;min-width:0;padding:4px 0 8px;border-bottom:1px solid transparent}
 .wp-thread-line{min-width:0;padding-right:30px}
-.wp-thread-open{position:static;display:flex;align-items:center;gap:8px;width:100%;min-width:0;height:28px;padding:2px 8px;cursor:pointer;text-align:left;border-radius:calc(var(--radius) - 2px)}
+.wp-thread-open{position:static;display:flex;align-items:center;gap:8px;width:100%;min-width:0;height:28px;padding:2px 8px;cursor:pointer;text-align:left;border-radius:var(--ds-r-md, 8px)}
 .wp-thread-open::before,.wp-thread-open::after{content:"";position:absolute;left:0;right:32px;cursor:pointer}
 .wp-thread-open::before{top:0;height:4px}
 .wp-thread-open::after{bottom:0;height:8px}
 .wp-thread-title{flex:1;min-width:0;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;line-height:20px}
 .wp-thread-card[data-unread=true] .wp-thread-title{font-weight:650}
-.wp-thread-unread{width:6px;height:6px;flex:none;border-radius:50%;background:var(--info,#6ab0ff)}
+.wp-thread-unread{width:6px;height:6px;flex:none;border-radius:50%;background:var(--ds-info, var(--info, #6ab0ff))}
 .wp-thread-line2{display:flex;align-items:center;gap:2px;min-width:0;margin-left:22px}
 /* A delivery note under the row: information only, it never replaces the progress or result line. */
 .wp-thread-note{margin:0 0 0 22px;padding:0 8px;min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;color:var(--muted-foreground);font-size:12px;line-height:18px}
 .wp-thread-metrics{display:flex;align-items:center;gap:10px;box-sizing:border-box;flex:1;height:26px;min-width:0;padding:0 8px;overflow:hidden;white-space:nowrap;color:var(--muted-foreground);font-size:12px;container-type:inline-size}
 /* v1.2: the whole second line toggles the plan; segments are full-height scrub targets. */
-.wp-progress-toggle{cursor:pointer;text-align:left;border-radius:calc(var(--radius) - 2px)}
+.wp-progress-toggle{cursor:pointer;text-align:left;border-radius:var(--ds-r-md, 8px)}
 .wp-row-progress{display:flex;align-items:center;gap:10px;flex:none;align-self:stretch}
 .wp-progress-segments{display:flex;align-self:stretch;width:min(138px,36cqw);gap:2px}
 .wp-progress-segments i{--wp-seg:var(--border);display:flex;align-items:center;flex:1;min-width:0}
-.wp-progress-segments i::before{content:"";width:100%;height:4px;box-sizing:border-box;border-radius:2px;background:var(--wp-seg);transition:height .1s}
+.wp-progress-segments i::before{content:"";width:100%;height:4px;box-sizing:border-box;border-radius:var(--ds-r-full, 999px);background:var(--wp-seg);transition:height .1s}
 .wp-progress-segments [data-status=pending]{--wp-seg:color-mix(in srgb,var(--muted-foreground) 40%,var(--background))}
 .wp-progress-segments [data-status=completed]{--wp-seg:var(--success,#4cc38a)}
-.wp-progress-segments [data-status=in_progress]{--wp-seg:var(--info,#6ab0ff)}
+.wp-progress-segments [data-status=in_progress]{--wp-seg:var(--ds-info, var(--info, #6ab0ff))}
 .wp-progress-segments [data-status=needs_input]{--wp-seg:var(--warning,#f2c94c)}
 .wp-progress-segments [data-status=failed]{--wp-seg:var(--destructive,#ef6b6b)}
 .wp-progress-segments i[data-stopped]::before{height:6px;background:none;border:1.25px solid var(--muted-foreground)}
@@ -36,7 +36,7 @@
 .wp-live-dots{display:flex;align-items:center;gap:3px;flex:none;align-self:stretch}
 .wp-progress-segments+.wp-live-dots{margin-left:-4px}
 .wp-live-dots i{display:flex;align-items:center;justify-content:center;flex:none;width:9px;align-self:stretch}
-.wp-live-dots i::before{content:"";width:7px;height:7px;border-radius:50%;background:var(--info,#6ab0ff);animation:wp-live-pulse 1.6s ease-in-out infinite;transition:transform .1s}
+.wp-live-dots i::before{content:"";width:7px;height:7px;border-radius:50%;background:var(--ds-info, var(--info, #6ab0ff));animation:wp-live-pulse 1.6s ease-in-out infinite;transition:transform .1s}
 .wp-live-dots i[data-scrub]::before{transform:scale(1.5)}
 .wp-turn-board[data-stale] .wp-live-dots i::before{animation-play-state:paused}
 .wp-live-more{flex:none;font-size:11px;font-variant-numeric:tabular-nums}
@@ -53,7 +53,7 @@
 .wp-scrub .wp-scrub-detail{flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis}
 .wp-scrub-mark{font-variant-numeric:tabular-nums}
 .wp-scrub-mark[data-status=completed]{color:var(--success,#4cc38a)}
-.wp-scrub-mark[data-status=in_progress]{color:var(--info,#6ab0ff)}
+.wp-scrub-mark[data-status=in_progress]{color:var(--ds-info, var(--info, #6ab0ff))}
 .wp-scrub-mark[data-status=needs_input]{color:var(--warning,#f2c94c)}
 .wp-scrub-mark[data-status=failed]{color:var(--destructive,#ef6b6b)}
 .wp-status-mark[data-state=stopped]{color:var(--wp-mark-idle,var(--muted-foreground))}
@@ -72,31 +72,31 @@
 .wp-thread-card .wp-row-actions{position:absolute;right:0;top:4px;width:28px;height:28px;transform:none;opacity:0;pointer-events:none}
 .wp-thread-card:hover .wp-row-actions,.wp-thread-card:focus-within .wp-row-actions{opacity:1;pointer-events:auto}
 .wp-thread-card .wp-row-resolve{display:none}
-.wp-group-unread>.wp-group-label,.wp-group-unread>.wp-group-label span{color:var(--info,#6ab0ff)}
-.wp-task-toolbar .wp-new-button{margin-left:auto;white-space:nowrap;display:inline-flex;align-items:center;justify-content:center;gap:6px;flex:none;min-height:28px;padding:0 10px;border:1px solid var(--border);border-radius:6px;font-size:12px;background:var(--secondary);color:var(--foreground);cursor:pointer}
+.wp-group-unread>.wp-group-label,.wp-group-unread>.wp-group-label span{color:var(--ds-info, var(--info, #6ab0ff))}
+.wp-task-toolbar .wp-new-button{margin-left:auto;white-space:nowrap;display:inline-flex;align-items:center;justify-content:center;gap:6px;flex:none;min-height:28px;padding:0 10px;border:1px solid var(--border);border-radius:var(--ds-r-sm, 6px);font-size:12px;background:var(--secondary);color:var(--foreground);cursor:pointer}
 .wp-thread-expanded{margin:4px 0 0 14px;border-left:1px solid var(--border);padding-left:15px}
 .wp-flat-steps{list-style:none;padding:4px 8px 4px 4px;margin:0}
-.wp-flat-steps li{display:flex;gap:8px;height:28px;min-height:28px;box-sizing:border-box;align-items:center;padding:0 6px;font-size:12.5px;border-radius:calc(var(--radius) - 2px)}
+.wp-flat-steps li{display:flex;gap:8px;height:28px;min-height:28px;box-sizing:border-box;align-items:center;padding:0 6px;font-size:12.5px;border-radius:var(--ds-r-md, 8px)}
 .wp-flat-steps .wp-status-mark{flex:none;margin-top:0}
 .wp-step-text{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:left}
 .wp-flat-steps small{display:block;color:var(--muted-foreground);font-size:12px}
 .wp-flat-steps [data-status=completed],.wp-flat-steps [data-status=pending]{color:var(--muted-foreground)}
 .wp-flat-steps li:is([data-status=in_progress],[data-status=needs_input],[data-status=failed]){font-weight:600}
-.wp-flat-steps li[data-scrub]{background:var(--state-hover,var(--accent));color:var(--foreground)}
+.wp-flat-steps li[data-scrub]{background:var(--ds-hover, color-mix(in srgb, var(--foreground) 7.5%, transparent));color:var(--foreground)}
 .wp-flat-steps .wp-step-fold{padding:0}
-.wp-step-fold>button{display:flex;align-items:center;gap:8px;width:100%;min-width:0;height:28px;padding:0 6px;cursor:pointer;text-align:left;font-size:12px;color:var(--muted-foreground);border-radius:calc(var(--radius) - 2px)}
-.wp-step-fold>button:hover{background:var(--state-hover,var(--accent));color:var(--foreground)}
+.wp-step-fold>button{display:flex;align-items:center;gap:8px;width:100%;min-width:0;height:28px;padding:0 6px;cursor:pointer;text-align:left;font-size:12px;color:var(--muted-foreground);border-radius:var(--ds-r-md, 8px)}
+.wp-step-fold>button:hover{background:var(--ds-hover, color-mix(in srgb, var(--foreground) 7.5%, transparent));color:var(--foreground)}
 .wp-step-fold>button>svg:last-child{flex:none;transition:transform .12s}
 .wp-step-fold>button[aria-expanded=true]>svg:last-child{transform:rotate(90deg)}
 .wp-fold-pad{display:flex;flex:none;width:12px}
 @media(prefers-reduced-motion:reduce){.wp-progress-chevron,.wp-step-fold>button>svg,.wp-progress-segments i::before,.wp-live-dots i::before{transition:none}.wp-live-dots i::before{animation:none}.wp-git-badge[data-badge=ciRunning] i{animation:none;border-color:var(--wp-tone)}}
 .wp-flat-steps [data-status=failed] small{color:var(--destructive,#ef6b6b)}
 .wp-flat-steps .wp-helper-line{padding:0}
-.wp-helper-open{display:flex;align-items:center;gap:8px;width:100%;min-width:0;min-height:28px;padding:0 6px;border-radius:calc(var(--radius) - 2px);cursor:pointer;text-align:left}
+.wp-helper-open{display:flex;align-items:center;gap:8px;width:100%;min-width:0;min-height:28px;padding:0 6px;border-radius:var(--ds-r-md, 8px);cursor:pointer;text-align:left}
 /* Expansion-only chip: a helper's role or `background`; the row itself has none (B2). */
-.wp-helper-role{margin-left:auto;flex:none;max-width:40%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding:0 5px;border-radius:4px;background:var(--muted,var(--secondary));color:var(--muted-foreground);font-size:10.5px;font-weight:500;line-height:16px}
+.wp-helper-role{margin-left:auto;flex:none;max-width:40%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding:0 5px;border-radius:var(--ds-r-xs, 4px);background:var(--muted,var(--secondary));color:var(--muted-foreground);font-size:10.5px;font-weight:500;line-height:16px}
 .wp-thread-card [data-testid=row-error]{margin:4px 8px 0;color:var(--destructive-text,var(--destructive));font-size:12px}
-.wp-thread-open[aria-current=location],.wp-helper-open[aria-current=location]{background:var(--surface-selected,var(--accent));color:var(--foreground)}
+.wp-thread-open[aria-current=location],.wp-helper-open[aria-current=location]{background:var(--ds-selected, color-mix(in srgb, var(--foreground) 15%, transparent));color:var(--foreground)}
 .wp-thread-groups button:focus-visible,.wp-task-toolbar button:focus-visible{outline:2px solid var(--ring);outline-offset:2px}
 .wp-flat-steps li[data-status=skipped] .wp-step-text{color:var(--muted-foreground);text-decoration:line-through}
 .wp-skipped-mark{display:inline-block;flex:none;width:12px;text-align:center;color:var(--muted-foreground)}
@@ -111,7 +111,7 @@
 .wp-task-load-notice>span:last-child{flex:0 0 auto;text-align:right}
 .wp-task-load-notice button{text-decoration:underline;white-space:nowrap}
 
-.wp-thread-open:hover,.wp-helper-open:hover,.wp-progress-toggle:hover{background:var(--state-hover,var(--accent))}
+.wp-thread-open:hover,.wp-helper-open:hover,.wp-progress-toggle:hover{background:var(--ds-hover, color-mix(in srgb, var(--foreground) 7.5%, transparent))}
 .wp-thread-card:has(.wp-row-actions[aria-expanded=true]) .wp-row-actions{opacity:1;pointer-events:auto}
 
 /* v1.2 slice 3: one git icon. Shape tone = how far the change got; the corner badge = what is in the way. */
@@ -119,9 +119,9 @@
 .wp-thread-groups [data-tone=warn]{--wp-tone:var(--warning,#f2c94c)}
 .wp-thread-groups [data-tone=ok]{--wp-tone:var(--success,#4cc38a)}
 .wp-thread-groups [data-tone=bad]{--wp-tone:var(--destructive,#ef6b6b)}
-.wp-thread-groups [data-tone=run]{--wp-tone:var(--info,#6ab0ff)}
-.wp-thread-groups [data-tone=merged]{--wp-tone:#a371f7}
-.wp-git-icon{position:relative;display:grid;place-items:center;flex:none;width:26px;height:26px;border-radius:calc(var(--radius) - 2px);color:var(--wp-tone);cursor:default}
+.wp-thread-groups [data-tone=run]{--wp-tone:var(--ds-info, var(--info, #6ab0ff))}
+.wp-thread-groups [data-tone=merged]{--wp-tone:var(--ds-merged, #a371f7)}
+.wp-git-icon{position:relative;display:grid;place-items:center;flex:none;width:26px;height:26px;border-radius:var(--ds-r-md, 8px);color:var(--wp-tone);cursor:default}
 a.wp-git-icon{cursor:pointer}
 .wp-git-icon:is(:hover,[data-scrub]){background:color-mix(in srgb,var(--wp-tone) 18%,transparent)}
 .wp-git-icon:focus-visible{outline:2px solid var(--ring);outline-offset:1px}
@@ -140,7 +140,7 @@ a.wp-git-icon{cursor:pointer}
 .wp-thread-card.wp-row-finished[data-git-hold] .wp-row-resolve{max-width:128px;color:var(--warning,#f2c94c)}
 /* Landing track: the last line of the open plan; hovering the row icon highlights it. */
 .wp-landing{display:flex;align-items:center;min-width:0;height:28px;box-sizing:border-box;margin:2px 8px 4px 4px;padding:0 6px;border-top:1px dashed var(--border);font-size:11.5px;color:var(--muted-foreground)}
-.wp-landing[data-scrub]{background:var(--state-hover,var(--accent));border-radius:0 0 calc(var(--radius) - 2px) calc(var(--radius) - 2px)}
+.wp-landing[data-scrub]{background:var(--ds-hover, color-mix(in srgb, var(--foreground) 7.5%, transparent));border-radius:0 0 calc(var(--radius) - 2px) calc(var(--radius) - 2px)}
 .wp-landing-node{display:grid;place-items:center;flex:none;width:18px;height:18px;color:color-mix(in srgb,var(--muted-foreground) 38%,transparent)}
 .wp-landing-node:not([data-tone=pending]){color:var(--wp-tone)}
 .wp-landing-line{flex:none;width:11px;height:1.5px;background:color-mix(in srgb,var(--muted-foreground) 25%,transparent)}

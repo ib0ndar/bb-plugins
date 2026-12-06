@@ -1,3 +1,9 @@
+/*
+ * Model Filter settings. Radii, hover and selected states come from the design system
+ * (plugins/design/DESIGN.md); colours come from bb's variables. The tokens are read at runtime from
+ * the installed design plugin, with the value written here as the fallback: a public plugin must not
+ * import a path outside its own directory (a git install checks out the plugin alone).
+ */
 .mf-settings {
   display: flex;
   flex-direction: column;
@@ -45,7 +51,7 @@
 }
 .mf-source {
   border: 1px solid var(--border);
-  border-radius: 0.5rem;
+  border-radius: var(--ds-r-md, 8px);
   padding: 0.65rem 0.8rem;
   font-size: 0.85rem;
 }
@@ -69,7 +75,7 @@
   max-width: 100%;
   border: 1px solid var(--border);
   background: var(--background);
-  border-radius: 0.35rem;
+  border-radius: var(--ds-r-md, 8px);
   padding: 0.4rem;
   color: inherit;
 }
@@ -77,7 +83,7 @@
   display: grid;
   grid-template-columns: minmax(9rem, 13rem) minmax(0, 1fr);
   border: 1px solid var(--border);
-  border-radius: 0.6rem;
+  border-radius: var(--ds-r-lg, 10px);
   overflow: hidden;
 }
 .mf-providers {
@@ -94,16 +100,23 @@
   gap: 0.15rem;
   text-align: left;
   padding: 0.65rem 0.7rem;
-  border-radius: 0.4rem;
+  border-radius: var(--ds-r-md, 8px);
   cursor: pointer;
   font-size: 0.9rem;
 }
-.mf-providers button[aria-pressed="true"] {
-  background: var(--accent);
-  color: var(--accent-foreground);
+@media (hover: hover) {
+  .mf-providers button:hover {
+    background: var(
+      --ds-hover,
+      color-mix(in srgb, var(--foreground) 7.5%, transparent)
+    );
+  }
 }
-.mf-providers button:hover {
-  background: var(--accent);
+.mf-providers button[aria-pressed="true"] {
+  background: var(
+    --ds-selected,
+    color-mix(in srgb, var(--foreground) 15%, transparent)
+  );
 }
 .mf-providers small {
   color: var(--muted-foreground);
@@ -196,7 +209,7 @@
   outline: 2px solid var(--ring);
   outline-offset: 2px;
 }
-@media (max-width: 650px) {
+@media (max-width: 767.98px) and (pointer: coarse) {
   .mf-grid {
     grid-template-columns: 1fr;
   }

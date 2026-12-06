@@ -12,6 +12,13 @@ export async function readWorkOutcome(port:WorkOutcomePort,projectId:string,thre
  const outcome=record?.threadId===threadId&&record.outcomeId===ref?.outcomeId&&record.kind===ref.kind?record:undefined;
  return {latestWorkTurn:latest.latestWorkTurn,running:latest.running,state:latest.state,hasAnyOutcome,...(outcome?{outcome:workOutcomeSchema.parse(outcome)}:{})};
 }
+/** The caveat the server writes before an automatic report taken from a thread's last message. Agents read it; the owner's board does not. */
+export const AUTOMATIC_REPORT_PREFIX="Automatic report from the thread's last message (unverified, not a checked result, may not be this turn's output): ";
+/** The summary as the owner reads it: without the automatic-report caveat. */
+export function ownerSummary(summary:string|null|undefined):string|undefined {
+ const text=summary?.startsWith(AUTOMATIC_REPORT_PREFIX)?summary.slice(AUTOMATIC_REPORT_PREFIX.length):summary;
+ return text?.trim()||undefined;
+}
 /** The ended turn's own result or failure, progress included: the row's result line. */
 export function reportedOutcome(id:string,read:TurnOutcome|undefined):OutcomeView|undefined {
  const o=read?.outcome;

@@ -1,4 +1,4 @@
-:root{--wp-mark-needs:var(--warning,#f2c94c);--wp-mark-failed:var(--destructive,#ff6b5e);--wp-mark-working:var(--info,#6ab0ff);--wp-mark-idle:var(--muted-foreground,#9a9a9a);--wp-mark-waiting:var(--muted-foreground,#9a9a9a);--wp-mark-resolved:var(--success,#4cc38a)}
+:root{--wp-mark-needs:var(--warning,#f2c94c);--wp-mark-failed:var(--destructive,#ff6b5e);--wp-mark-working:var(--ds-info, var(--info, #6ab0ff));--wp-mark-idle:var(--muted-foreground,#9a9a9a);--wp-mark-waiting:var(--muted-foreground,#9a9a9a);--wp-mark-resolved:var(--success,#4cc38a)}
 .wp-status-mark{flex-shrink:0;display:inline-block;vertical-align:middle;color:var(--wp-mark-resolved)}
 .wp-status-mark[data-state=needsYou]{color:var(--wp-mark-needs)}
 .wp-status-mark[data-state=failed]{color:var(--wp-mark-failed)}
@@ -13,4 +13,4 @@
 /* Retained aggregate activity is last-observed; row-local live marks remain independent. */
 [data-wp-counts-stale] .wp-status-mark[data-state=working]{animation:none}
 
-.wp-status-mark[data-state=unread]{color:var(--info,#6ab0ff)}
+.wp-status-mark[data-state=unread]{color:var(--ds-info, var(--info, #6ab0ff))}

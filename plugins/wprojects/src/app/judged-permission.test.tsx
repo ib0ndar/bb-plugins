@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import {afterEach,expect,it} from 'vitest';
-import {cleanup,render,screen,within} from '@testing-library/react';
+import {cleanup,fireEvent,render,screen,within} from '@testing-library/react';
 import {displayObservedEnding} from '../server/attention/display';
 import {createJudge} from '../server/attention/judge';
 import {RECORD_PREFIX,readRecord,type Kv} from '../server/attention/store';
@@ -67,18 +67,26 @@ it.each([
       manualStop:false,ownerReplied:false,ownerReplyAccepted:false,message:{id:ending.messageId,revision:ending.messageRevision},ending,
     },20,30);
     expect(fact).not.toBeNull();
-    const {adapter}=makeAdapter(makeWorld({threads:[thread]}));
+    const {adapter,calls}=makeAdapter(makeWorld({threads:[thread]}));
     adapter.useJudgedEndings=()=>({status:'ready',data:{[thread.id]:fact!}});
     render(withAdapter(adapter,<Overview coordinatorId="coord"/>));
 
     const group=screen.getByRole('region',{name:confirmed==='operator'?'Your turn':'On hold'});
-    expect(within(group).getByRole('button',{name:'Open chat'})).toBeTruthy();
+    // On hold starts collapsed.
+    const head=within(group).getByRole('button',{name:/^(Your turn|On hold)/});if(head.getAttribute('aria-expanded')==='false')fireEvent.click(head);
+    expect(within(group).getByRole('button',{name:thread.title})).toBeTruthy();
     if(confirmed==='operator') {
       expect(within(group).getByText('Permission needed from you · '+ending.finalText)).toBeTruthy();
+      // The whole row is the action: it opens the thread that needs the permission.
+      expect(within(group).queryByTestId('row-action')).toBeNull();
+      fireEvent.click(within(group).getByTestId('row'));
+      expect(calls.open).toHaveBeenLastCalledWith(thread.id,expect.objectContaining({target:'auto'}));
       expect(screen.queryByRole('region',{name:'On hold'})).toBeNull();
     } else {
-      expect(within(group).getByText('Blocked · No next step reported')).toBeTruthy();
-      expect(within(group).getByText(ending.finalText).closest('details')).not.toBeNull();
+      // Outside Your turn the glyph is the state: no reason line, and the final text stays in the thread.
+      expect(within(group).queryByTestId('row-reason')).toBeNull();
+      expect(within(group).queryByText(ending.finalText)).toBeNull();
+      expect(within(group).queryByTestId('row-fold')).toBeNull();
       expect(screen.queryByRole('region',{name:'Your turn'})).toBeNull();
     }
     expect(rows.get(key)).toBe(snapshot);

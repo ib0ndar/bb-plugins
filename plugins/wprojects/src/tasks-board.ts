@@ -1,12 +1,12 @@
 import {type ProjectThread} from './types';
 import {taskActivity} from './task-activity';
-import {hasFreshBackgroundWork} from './background-activity';
+import {freshBackground} from './working';
 import {type ThreadPlansResult} from './app/thread-plans';
 import {rowSteps,type HelperProgress} from './app/thread-row-model';
 export type BoardGroup='needsYou'|'failed'|'unread'|'working'|'idle'|'waiting'|'resolved';
 export type BoardThread=Pick<ProjectThread,'id'|'parentId'|'title'|'status'|'archivedAt'>&Partial<Pick<ProjectThread,'backgroundCommands'|'backgroundAgents'|'backgroundActivityAt'|'updatedAt'>>&{isUnread?:boolean};
 /** An idle member's fresh background work, by the shared policy of the other surfaces. Absent counts are no work. */
-export const backgroundWorking=(t:BoardThread):boolean=>t.status==='idle'&&hasFreshBackgroundWork({backgroundCommands:t.backgroundCommands??0,backgroundAgents:t.backgroundAgents,updatedAt:t.updatedAt??0,backgroundActivityAt:t.backgroundActivityAt});
+export const backgroundWorking=(t:BoardThread):boolean=>freshBackground(t);
 export const BOARD_LABELS:Record<BoardGroup,string>={needsYou:'Needs you',failed:'Failed',unread:'Unread',working:'Working',waiting:'Waiting',idle:'Idle',resolved:'Resolved'};
 /** Exact Tasks row projection shared by React and server reads. */
 export function boardEntries<T extends BoardThread>(coordinatorId:string,threads:readonly T[],plans:Pick<ThreadPlansResult,'plans'|'errors'>,marks:Readonly<Record<string,boolean>>,helperProgress:HelperProgress={}){

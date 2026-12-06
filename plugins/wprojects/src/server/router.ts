@@ -217,7 +217,7 @@ export class Router {
     });
     });
     model=buildDirectionModel(coordinatorId,nodes,options);
-    const helperProgress=includeHelperProgress?await toolStage('readState.helperProgress',()=>readHelperProgress(config.projectId,coordinatorId,children,workPort,id=>this.outcomes.receipt(id),id=>this.a.idleSignals(id),display&&helperScope==='project'?projectHelperSignals(this.a):undefined,settledRead,nativeEdge(this.a))):{};
+    const helperProgress=includeHelperProgress?await toolStage('readState.helperProgress',()=>readHelperProgress(config.projectId,coordinatorId,children,workPort,id=>this.outcomes.receipt(id),id=>this.a.idleSignals(id),display&&helperScope==='project'?projectHelperSignals(this.a):undefined,settledRead,nativeEdge(this.a),display?this.a.settled:undefined)):{};
     return { outcomes, lastResults, model, cutover,questions,turnOutcomes,projection,nodes,modelOptions:options,helperProgress };
   }
 

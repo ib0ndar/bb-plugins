@@ -22,10 +22,11 @@ export async function upgradePendingQuestion(p:{data:string;project:string;coord
   const environmentId=p.json(['thread','show',p.coordinator,'--json']).thread.environmentId;
   assert(environmentId,'Fixture coordinator must already own a native environment');
   const thread=await labJson('/threads',{projectId:p.project,origin:'plugin',originPluginId:'wprojects',providerId:PROVIDER,
-    model:'scripted',reasoningLevel:'low',permissionMode:'full',environment:{type:'reuse',environmentId},input:[],
+    model:'scripted',reasoningLevel:'low',permissionMode:'full',environment:{type:'reuse',environmentId},
+    // Stock bb refuses an empty first input (HTTP 400), so the script is the child's first, plugin-origin request.
+    input:[{type:'text',text:scriptPrompt({kind:'provider-question',prompt:'Choose synthetic fixture colour?'}),mentions:[]}],
     title:'Upgrade waiting input',parentThreadId:p.coordinator,parentNotifications:'off',
     pluginMetadata:{projectChild:true,coordinatorThreadId:p.coordinator,role:'echo'}});
   assert.equal(thread.projectId,p.project);assert.match(thread.id,/^thr_/);
-  p.cli(['thread','tell',thread.id,scriptPrompt({kind:'provider-question',prompt:'Choose synthetic fixture colour?'})]);
   return thread.id as string;
 }
