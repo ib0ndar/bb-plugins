@@ -1,3 +1,5 @@
+import {MIN_WIDTH,type FillUnit} from "./width-state";
+
 // These internal BB selectors are verified in docs/compatibility.md.
 const PANE = "[data-split-pane-id]";
 const THREAD = "[data-thread-window]";
@@ -11,9 +13,17 @@ const ROW = "[data-timeline-row-id]";
 const ACTIVE = "data-chat-width-active";
 const PROPERTY = "--chat-width-max";
 const bindings = new Set<() => void>();
-type AppliedWidth = number | "fill" | null;
+export type FillWidth = {mode:"fill";unit:FillUnit;margin:number};
+type AppliedWidth = number | FillWidth | null;
 const viewportWidths = new Map<HTMLElement,number>();
 const viewportListeners = new Set<()=>void>();
+
+export function fillMaxWidth({unit,margin}:FillWidth) {
+  if(margin===0)return "none";
+  return unit==="px"
+    ? `max(${MIN_WIDTH}px, calc(100% - ${margin*2}px))`
+    : `max(${MIN_WIDTH}px, ${100-margin*2}%)`;
+}
 
 export function subscribeThreadViewports(listener:()=>void) {
   viewportListeners.add(listener);
@@ -104,7 +114,7 @@ function bindLayout({pane,thread,viewport,column,composer}:Layout,onMeasure?:(wi
       if(width===null)restore();
       else {
         for(const element of columns)element.setAttribute(COLUMN_MARK,"");
-        pane.style.setProperty(PROPERTY,width==="fill"?"none":width+"px");pane.setAttribute(ACTIVE,"");
+        pane.style.setProperty(PROPERTY,typeof width==="number"?width+"px":fillMaxWidth(width));pane.setAttribute(ACTIVE,"");
       }
       const reconcile=()=>{
         if(disposed)return;

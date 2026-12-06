@@ -7,12 +7,14 @@ Choose your chat width. Save two presets or fill the pane.
 ## Your width, one click away
 
 - **Reading / Wide** — two independent presets, adjustable from 480 to 2000 px.
-- **Fill** — use the available pane width, including split views.
+- **Fill** - use the available pane width, or keep a symmetric side margin in pixels or a percentage of the pane.
 - **Use bb default** — restore the original layout and keep your presets.
 
 Choose **Chat width** in the conversation header to open its tab in the right panel. Choose a mode, then use the slider or pixel field to adjust a preset. Changes preview immediately and are remembered when you finish editing. Messages and the input box stay aligned.
 
 A narrower pane temporarily limits the visible width; your saved maximum stays intact. In compact layouts, find **Chat width** in the thread menu. Closing the tab keeps the selected width.
+
+Fill margins are measured on each side of the current conversation pane, not the complete BB window. Pixel and percentage values are remembered independently. When a pane is narrow, the margin shrinks before the conversation is reduced below 480 px; panes narrower than that continue using their available width.
 
 ### Fill the pane
 

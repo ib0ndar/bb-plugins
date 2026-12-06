@@ -15,14 +15,25 @@ describe("remembered width choices", () => {
     store.select("wide"); store.preview(1120); store.commit();
     store.select("fill"); store.select("native");
     expect(createWidthStore("chat-width",()=>storage).getSnapshot().preferences)
-      .toEqual({version:1,mode:"native",reading:680,wide:1120});
+      .toEqual({version:2,mode:"native",reading:680,wide:1120,fillUnit:"px",fillPixels:0,fillPercent:0});
   });
-  it("rejects damaged, out-of-range and unknown-version records", () => {
-    for(const raw of ["oops",JSON.stringify({version:1,mode:["wide"],reading:720,wide:1040}),JSON.stringify({version:2,mode:"fill",reading:720,wide:1040}),
+  it("migrates version 1 and rejects damaged, out-of-range and unknown-version records", () => {
+    expect(parsePreferences(JSON.stringify({version:1,mode:"fill",reading:700,wide:1100})))
+      .toEqual({version:2,mode:"fill",reading:700,wide:1100,fillUnit:"px",fillPixels:0,fillPercent:0});
+    for(const raw of ["oops",JSON.stringify({version:1,mode:["wide"],reading:720,wide:1040}),JSON.stringify({version:3,mode:"fill",reading:720,wide:1040}),
       JSON.stringify({version:1,mode:"reading",reading:0,wide:1040}),
-      JSON.stringify({version:1,mode:"reading",reading:720.5,wide:1040})]) {
+      JSON.stringify({version:1,mode:"reading",reading:720.5,wide:1040}),
+      JSON.stringify({version:2,mode:"fill",reading:720,wide:1040,fillUnit:"px",fillPixels:401,fillPercent:10})]) {
       expect(parsePreferences(raw).mode).toBe("native");
     }
+  });
+  it("remembers independent pixel and percentage Fill margins", () => {
+    const storage=memory(), store=createWidthStore("chat-width",()=>storage);
+    store.select("fill");store.previewFill(80);store.commit();
+    store.selectFillUnit("percent");store.previewFill(6);store.commit();
+    store.selectFillUnit("px");
+    expect(store.getSnapshot().preferences).toMatchObject({mode:"fill",fillUnit:"px",fillPixels:80,fillPercent:6});
+    expect(()=>store.previewFill(401)).toThrow();
   });
   it("previews without persistence and can cancel an invalid editing draft", () => {
     const storage=memory(), store=createWidthStore("chat-width",()=>storage);
@@ -43,8 +54,11 @@ describe("remembered width choices", () => {
     const storage=memory(), events=new EventTarget();
     const store=createWidthStore("chat-width",()=>storage,events);
     let updates=0; const unsubscribe=store.subscribe(()=>updates++);
-    events.dispatchEvent(new StorageEvent("storage",{key:store.key,newValue:JSON.stringify({version:1,mode:"wide",reading:700,wide:1200})}));
+    events.dispatchEvent(new StorageEvent("storage",{key:store.key,newValue:JSON.stringify({
+      version:2,mode:"wide",reading:700,wide:1200,fillUnit:"percent",fillPixels:40,fillPercent:5,
+    })}));
     expect(store.getSnapshot().preferences.wide).toBe(1200);
+    expect(store.getSnapshot().preferences.fillPercent).toBe(5);
     expect(storage.getItem(store.key)).toBeNull();
     unsubscribe(); store.dispose();
     events.dispatchEvent(new StorageEvent("storage",{key:store.key,newValue:null}));

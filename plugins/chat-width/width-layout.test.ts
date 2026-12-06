@@ -1,5 +1,5 @@
 import { afterEach,describe,it,expect,vi } from "vitest";
-import { bindPane, disposeLayouts, watchPane } from "./width-layout";
+import { bindPane, disposeLayouts, fillMaxWidth, watchPane } from "./width-layout";
 
 const fixture=()=>{
   const pane=document.createElement("div"); pane.setAttribute("data-split-pane-id","test");
@@ -17,9 +17,18 @@ describe("scoped width override",()=>{
   expect(b.pane.hasAttribute("data-chat-width-active")).toBe(false);
   binding!.apply(null);
   expect(a.pane.hasAttribute("data-chat-width-active")).toBe(false);
-  binding!.apply("fill");
+  binding!.apply({mode:"fill",unit:"px",margin:0});
   binding!.dispose(); binding!.dispose();
   expect(a.pane.style.getPropertyValue("--chat-width-max")).toBe("");
+ });
+ it("keeps Fill adaptive with symmetric pixel or pane-relative percentage margins",()=>{
+  const {pane,trigger}=fixture();
+  const binding=bindPane(trigger)!;
+  binding.apply({mode:"fill",unit:"px",margin:80});
+  expect(pane.style.getPropertyValue("--chat-width-max")).toBe("max(480px, calc(100% - 160px))");
+  binding.apply({mode:"fill",unit:"percent",margin:6});
+  expect(pane.style.getPropertyValue("--chat-width-max")).toBe("max(480px, 88%)");
+  expect(fillMaxWidth({mode:"fill",unit:"percent",margin:0})).toBe("none");
  });
  it("does not guess when host markup is missing or ambiguous",()=>{
   const {pane,trigger}=fixture();

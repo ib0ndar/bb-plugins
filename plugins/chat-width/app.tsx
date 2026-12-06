@@ -1,6 +1,7 @@
 import * as React from "react";
 import {definePluginApp,experimental_usePluginId,useSidebarSplitLayout,type ExperimentalThreadActionTabProps} from "@get-bb/plugin-sdk/app";
-import {createWidthStore,isPreset,isWidth,MIN_WIDTH,MAX_WIDTH,type WidthStore,type WidthMode,type Preferences} from "./width-state";
+import {createWidthStore,isFillMargin,isPreset,isWidth,MIN_FILL_PERCENT,MAX_FILL_PERCENT,MIN_FILL_PIXELS,MAX_FILL_PIXELS,
+  MIN_WIDTH,MAX_WIDTH,type FillUnit,type WidthStore,type WidthMode,type Preferences} from "./width-state";
 import {getThreadViewportWidth,subscribeThreadViewports,watchThreadLayouts} from "./width-layout";
 import "./app.css";
 
@@ -17,7 +18,9 @@ const names:Record<WidthMode,string>={native:"bb default",reading:"Reading",wide
 const title="Chat width";
 const icon="chat-width/width";
 const tab={id:"width",context:{kind:"thread"},availability:"action"} as const;
-const appliedWidth=({mode,...prefs}:Preferences)=>mode==="native"?null:mode==="fill"?"fill":prefs[mode];
+const appliedWidth=(prefs:Preferences)=>prefs.mode==="native"?null:prefs.mode==="fill"
+  ? {mode:"fill" as const,unit:prefs.fillUnit,margin:prefs.fillUnit==="px"?prefs.fillPixels:prefs.fillPercent}
+  : prefs[prefs.mode];
 
 function WidthControl({threadId}:ExperimentalThreadActionTabProps) {
   const [state,{preferences:prefs,persistence}]=useWidthSnapshot();
@@ -25,11 +28,19 @@ function WidthControl({threadId}:ExperimentalThreadActionTabProps) {
   const panes=split?.panes.filter(pane=>pane.threadId===threadId);
   const paneId=panes?(panes.find(pane=>pane.isFocused)??panes[0])?.paneId??null:undefined;
   const available=React.useSyncExternalStore(subscribeThreadViewports,()=>getThreadViewportWidth(paneId));
-  const width=isPreset(prefs.mode)?prefs[prefs.mode]:null;
+  const fillMargin=prefs.fillUnit==="px"?prefs.fillPixels:prefs.fillPercent;
+  const adjustment=isPreset(prefs.mode)
+    ? {value:prefs[prefs.mode],label:"Max width",unit:"px",min:MIN_WIDTH,max:MAX_WIDTH}
+    : prefs.mode==="fill"
+      ? {value:fillMargin,label:"Margin on each side",unit:prefs.fillUnit==="px"?"px":"%",
+        min:prefs.fillUnit==="px"?MIN_FILL_PIXELS:MIN_FILL_PERCENT,
+        max:prefs.fillUnit==="px"?MAX_FILL_PIXELS:MAX_FILL_PERCENT}
+      : null;
   const [draft,setDraft]=React.useState<string|null>(null);
   const pending=React.useRef<"valid"|"invalid"|null>(null);
   const id=React.useId();
-  const invalid=draft!==null&&(draft.trim()===""||!isWidth(Number(draft)));
+  const isValid=(value:number)=>prefs.mode==="fill"?isFillMargin(prefs.fillUnit,value):isWidth(value);
+  const invalid=draft!==null&&(draft.trim()===""||!isValid(Number(draft)));
   const settle=React.useCallback(()=>{
     if(pending.current==="valid")state.commit();
     if(pending.current==="invalid")state.cancel();
@@ -44,38 +55,54 @@ function WidthControl({threadId}:ExperimentalThreadActionTabProps) {
     finish();
     state.select(mode);
   };
+  const selectFillUnit=(unit:FillUnit)=>{
+    finish();
+    state.selectFillUnit(unit);
+  };
+  const preview=(value:number)=>{
+    if(prefs.mode==="fill")state.previewFill(value);
+    else state.preview(value);
+  };
 
   return <section className="cw-controls" aria-label={title}>
     <fieldset className="cw-presets" disabled={available===null}>
       <legend className="cw-sr">Width preset</legend>
       {(["reading","wide","fill"] as const).map(mode=><label key={mode} className="cw-choice" data-checked={prefs.mode===mode}>
         <input type="radio" name={id+"-mode"} value={mode} checked={prefs.mode===mode} onChange={()=>select(mode)}/>
-        <span>{names[mode]}<small>{mode==="fill"?"Auto":prefs[mode]+" px"}</small></span>
+        <span>{names[mode]}<small>{mode==="fill"?(fillMargin===0?"Auto":fillMargin+(prefs.fillUnit==="px"?" px":"%")+" sides"):prefs[mode]+" px"}</small></span>
       </label>)}
     </fieldset>
-    {width!==null&&<div className="cw-adjust">
-      <div className="cw-value"><label htmlFor={id+"-number"}>Max width</label><div><input id={id+"-number"} type="number" inputMode="numeric" min={MIN_WIDTH} max={MAX_WIDTH} step={1}
-        value={draft??width} disabled={available===null} aria-invalid={invalid} aria-describedby={id+"-hint"}
+    {prefs.mode==="fill"&&<fieldset className="cw-units" disabled={available===null}>
+      <legend>Margin unit</legend>
+      <div>{(["px","percent"] as const).map(unit=><label key={unit} data-checked={prefs.fillUnit===unit}>
+        <input type="radio" name={id+"-fill-unit"} value={unit} checked={prefs.fillUnit===unit} onChange={()=>selectFillUnit(unit)}/>
+        <span>{unit==="px"?"px":"%"}</span>
+      </label>)}</div>
+    </fieldset>}
+    {adjustment!==null&&<div className="cw-adjust">
+      <div className="cw-value"><label htmlFor={id+"-number"}>{adjustment.label}</label><div><input id={id+"-number"} type="number" inputMode="numeric" min={adjustment.min} max={adjustment.max} step={1}
+        value={draft??adjustment.value} disabled={available===null} aria-invalid={invalid} aria-describedby={id+"-hint"}
         onChange={e=>{
           setDraft(e.target.value);
           const value=e.target.valueAsNumber;
-          pending.current=isWidth(value)?"valid":"invalid";
-          if(pending.current==="valid")state.preview(value);
+          pending.current=isValid(value)?"valid":"invalid";
+          if(pending.current==="valid")preview(value);
         }}
-        onBlur={finish} onKeyDown={e=>{if(e.key==="Enter"){e.preventDefault();finish();}}}/><span>px</span></div></div>
-      <label className="cw-sr" htmlFor={id+"-slider"}>Adjust {names[prefs.mode]} width</label>
-      <input id={id+"-slider"} type="range" min={MIN_WIDTH} max={MAX_WIDTH} step={1} value={width} disabled={available===null}
-        onInput={e=>{setDraft(null);pending.current="valid";state.preview(e.currentTarget.valueAsNumber);}}
+        onBlur={finish} onKeyDown={e=>{if(e.key==="Enter"){e.preventDefault();finish();}}}/><span>{adjustment.unit}</span></div></div>
+      <label className="cw-sr" htmlFor={id+"-slider"}>Adjust {prefs.mode==="fill"?"Fill side margin":names[prefs.mode]+" width"}</label>
+      <input id={id+"-slider"} type="range" min={adjustment.min} max={adjustment.max} step={1} value={adjustment.value} disabled={available===null}
+        onInput={e=>{setDraft(null);pending.current="valid";preview(e.currentTarget.valueAsNumber);}}
         onPointerUp={finish} onKeyUp={finish} onBlur={finish}/>
-      <div className="cw-scale"><span>{MIN_WIDTH} px</span><span>{MAX_WIDTH} px</span></div>
+      <div className="cw-scale"><span>{adjustment.min}{adjustment.unit==="%"?"%":" px"}</span><span>{adjustment.max}{adjustment.unit==="%"?"%":" px"}</span></div>
     </div>}
     <p className="cw-hint" id={id+"-hint"} aria-live="polite">
       {available===null?"This conversation layout is not supported. bb's layout is unchanged.":
-        invalid?"Enter a whole number from "+MIN_WIDTH+" to "+MAX_WIDTH+" px.":
+        invalid&&adjustment?"Enter a whole number from "+adjustment.min+" to "+adjustment.max+(adjustment.unit==="%"?"%":" px")+".":
         persistence==="unavailable"?"Not saved on this device. Changes work for this session.":
-        prefs.mode==="fill"?"Uses the available pane width. Your saved presets are kept.":
+        prefs.mode==="fill"&&fillMargin===0?"Uses the available pane width. Your saved presets are kept.":
+        prefs.mode==="fill"?"Keeps "+fillMargin+(prefs.fillUnit==="px"?" px":"%")+" on each side when space allows.":
         prefs.mode==="native"?"Using bb's layout. Your saved presets are kept.":
-        available>0&&width!==null&&width>available?"Fits this pane · "+width+" px stays saved.":
+        available>0&&adjustment!==null&&adjustment.value>available?"Fits this pane · "+adjustment.value+" px stays saved.":
         "Remembered for "+names[prefs.mode]+" on this device."}
     </p>
     <button type="button" className="cw-native" aria-pressed={prefs.mode==="native"} onClick={()=>select("native")}>Use bb default</button>
@@ -97,7 +124,9 @@ export default definePluginApp(app=>{
     item:({data,panel})=>({
       label:title,
       icon,
-      detail:names[data.mode]+(isPreset(data.mode)?" · "+data[data.mode]+" px":""),
+      detail:names[data.mode]+(isPreset(data.mode)?" · "+data[data.mode]+" px":data.mode==="fill"
+        && (data.fillUnit==="px"?data.fillPixels:data.fillPercent)>0
+        ? " · "+(data.fillUnit==="px"?data.fillPixels+" px":data.fillPercent+"%")+" sides":""),
       run:()=>{panel.openTab({tab});},
     }),
   });

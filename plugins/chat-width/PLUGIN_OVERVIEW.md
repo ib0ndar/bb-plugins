@@ -1,10 +1,10 @@
 ## Your two comfortable widths
 
-Open **Chat width** from the conversation header to choose a preset in the right panel. Tune Reading or Wide with a slider or an exact whole-pixel value. Fill uses the available pane width.
+Open **Chat width** from the conversation header to choose a preset in the right panel. Tune Reading or Wide with a slider or an exact whole-pixel value. Fill uses the available conversation pane width and can keep an equal margin on each side in pixels or a percentage of that pane.
 
 ## Fits the workspace
 
-Messages and the primary input box stay aligned. A narrow pane temporarily limits the visible width without changing your saved maximum. In compact layouts, open **Chat width** from the thread menu.
+Messages and the primary input box stay aligned. Fill margins shrink when necessary to preserve a usable conversation width. A narrow pane temporarily limits a saved Reading or Wide maximum without changing it. In compact layouts, open **Chat width** from the thread menu.
 
 Use bb default to restore BB's layout while keeping both presets. A fresh installation starts with native layout.
 

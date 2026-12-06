@@ -83,6 +83,33 @@ it("applies Reading, Wide and Fill to every pane and restores bb default",async(
  }
 });
 
+it("configures adaptive Fill margins in pixels or a percentage of each pane",async()=>{
+ const app=await load();
+ const a=addPane("a"),b=addPane("b");
+ const scripts=await mountPluginContentScripts(app,{pluginId});
+ try {
+  const ui=renderControls(app,"thread-a",split);
+  fireEvent.click(ui.getByRole("radio",{name:/Fill/}));
+  const pixels=ui.getByRole("spinbutton",{name:"Margin on each side"});
+  fireEvent.change(pixels,{target:{value:"80"}});
+  expect([width(a),width(b)]).toEqual([
+   "max(480px, calc(100% - 160px))","max(480px, calc(100% - 160px))",
+  ]);
+  fireEvent.keyDown(pixels,{key:"Enter"});
+  fireEvent.click(ui.getByRole("radio",{name:"%"}));
+  const percent=ui.getByRole("spinbutton",{name:"Margin on each side"});
+  expect((percent as HTMLInputElement).value).toBe("0");
+  fireEvent.change(percent,{target:{value:"6"}});
+  expect([width(a),width(b)]).toEqual(["max(480px, 88%)","max(480px, 88%)"]);
+  fireEvent.keyDown(percent,{key:"Enter"});
+  fireEvent.click(ui.getByRole("radio",{name:"px"}));
+  expect((ui.getByRole("spinbutton",{name:"Margin on each side"}) as HTMLInputElement).value).toBe("80");
+ } finally {
+  cleanup();
+  await scripts.lifecycle.dispose();
+ }
+});
+
 it("keeps saved widths active across late panes and replaced layouts, then cleans up",async()=>{
  window.localStorage.setItem(pluginId+":width-preferences:v1",JSON.stringify({
   version:1,mode:"wide",reading:720,wide:1180,
