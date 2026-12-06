@@ -25,7 +25,7 @@ Each plugin installs on its own from this repository:
 bb plugin install git:github.com/werserk/bb-plugins --plugin models
 bb plugin install git:github.com/werserk/bb-plugins --plugin wprojects
 bb plugin install git:github.com/werserk/bb-plugins --plugin model-filter
-bb plugin install git:github.com/werserk/bb-plugins --plugin chat-width
+bb plugin install git:github.com/ib0ndar/bb-plugins --plugin chat-width
 bb plugin install git:github.com/werserk/bb-plugins --plugin thread-titles
 bb plugin install git:github.com/werserk/bb-plugins --plugin office-viewer
 bb plugin install git:github.com/werserk/bb-plugins --plugin usage-panel

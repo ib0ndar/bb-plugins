@@ -14,4 +14,4 @@ Choices stay in this browser and apply to its supported conversation panes. No a
 
 ## Compatibility
 
-Requires Plugin SDK 0.6.227 or later. This utility uses internal conversation layout selectors, so a BB update can require a compatibility update. An unsupported layout stays native.
+Requires Plugin SDK 0.6.216 or later (included with BB 0.51.0). This utility uses internal conversation layout selectors, so a BB update can require a compatibility update. An unsupported layout stays native.
