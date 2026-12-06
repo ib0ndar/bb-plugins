@@ -2,7 +2,7 @@
 
 ## Automated checks
 
-The thread-action implementation is checked with `npm test`, `npx tsc --noEmit`, `npm run check:sdk`, and `npm run build` against SDK 0.6.227. The app tests exercise the registered action and tab, all modes, independent preset edits, the guard for unsupported split layouts, and layout attachment and cleanup without opening the tab.
+The thread-action implementation is checked with `npm test`, `npx tsc --noEmit`, `npm run check:sdk`, and `npm run build` against SDK 0.6.216 and BB app 0.51.0. The app tests exercise the registered action and tab, all modes, independent preset edits, the guard for unsupported split layouts, and layout attachment and cleanup without opening the tab.
 
 State and layout tests also cover malformed storage, bounded numeric values, local-storage fallback, pane isolation, scroll-history column detection, cleanup and ambient-listener lifetime.
 

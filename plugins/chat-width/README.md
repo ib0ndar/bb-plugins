@@ -20,7 +20,7 @@ A narrower pane temporarily limits the visible width; your saved maximum stays i
 
 ## Install
 
-Requires **Plugin SDK 0.6.227** or later. The plugin reads internal layout selectors and leaves unknown layouts unchanged.
+Requires **Plugin SDK 0.6.216** or later (included with BB 0.51.0). The plugin reads internal layout selectors and leaves unknown layouts unchanged.
 
 ```bash
 bb plugin install git:github.com/werserk/bb-plugins --plugin chat-width
